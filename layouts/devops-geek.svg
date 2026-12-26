@@ -1,0 +1,132 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" width="320" height="200">
+  <!-- Outer chrome background -->
+  <rect width="320" height="200" rx="10" fill="#13151a"/>
+  <rect width="320" height="200" rx="10" fill="none" stroke="#262a33" stroke-width="1"/>
+
+  <!-- Sidebar top -->
+  <rect x="10" y="10" width="30" height="7" rx="2.5" fill="#d9dde6" opacity="0.72"/>
+  <rect x="52" y="9" width="11" height="9" rx="2.5" fill="#232730"/>
+  <rect x="54.5" y="11" width="2.5" height="5" rx="0.8" fill="#9aa4b5"/>
+
+  <!-- Sidebar spaces (letter marks + folders + agents) -->
+  <g font-family="Geist, system-ui, sans-serif" font-size="4.6" font-weight="600">
+    <!-- Folder 1 -->
+    <rect x="10" y="29" width="4" height="3" rx="0.8" fill="#6f7a8c"/>
+    <rect x="16" y="29.5" width="26" height="2.4" rx="1.2" fill="#6f7a8c" opacity="0.8"/>
+
+    <!-- Active space with letter mark -->
+    <rect x="7" y="37" width="58" height="16" rx="4" fill="#222732"/>
+    <rect x="10" y="40.5" width="9" height="9" rx="2.5" fill="#4f7cff"/>
+    <text x="14.5" y="46.8" text-anchor="middle" fill="#ffffff">H</text>
+    <rect x="23" y="43.5" width="26" height="3" rx="1.5" fill="#e6eaf2"/>
+    <circle cx="59" cy="45" r="2" fill="#e5b84f"/>
+
+    <!-- Nested agent under active space -->
+    <circle cx="17" cy="59" r="1.8" fill="#e56b7a"/>
+    <rect x="22" y="57.8" width="28" height="2.4" rx="1.2" fill="#b7c0d0"/>
+    <circle cx="17" cy="68" r="1.8" fill="#4cc38a"/>
+    <rect x="22" y="66.8" width="23" height="2.4" rx="1.2" fill="#8d97a8"/>
+
+    <!-- Space 2 -->
+    <rect x="10" y="79" width="9" height="9" rx="2.5" fill="#2ea885"/>
+    <text x="14.5" y="85.3" text-anchor="middle" fill="#ffffff">A</text>
+    <rect x="23" y="82" width="24" height="3" rx="1.5" fill="#aeb7c7"/>
+
+    <!-- Folder 2 -->
+    <rect x="10" y="99" width="4" height="3" rx="0.8" fill="#6f7a8c"/>
+    <rect x="16" y="99.5" width="22" height="2.4" rx="1.2" fill="#6f7a8c" opacity="0.8"/>
+
+    <!-- Space 3 -->
+    <rect x="10" y="108" width="9" height="9" rx="2.5" fill="#9a6ce0"/>
+    <text x="14.5" y="114.3" text-anchor="middle" fill="#ffffff">W</text>
+    <rect x="23" y="111" width="29" height="3" rx="1.5" fill="#9aa4b5"/>
+    <circle cx="17" cy="124" r="1.8" fill="#e5b84f"/>
+    <rect x="22" y="122.8" width="25" height="2.4" rx="1.2" fill="#7c8698"/>
+
+    <!-- Space 4 -->
+    <rect x="10" y="136" width="9" height="9" rx="2.5" fill="#d97b43"/>
+    <text x="14.5" y="142.3" text-anchor="middle" fill="#ffffff">F</text>
+    <rect x="23" y="139" width="22" height="3" rx="1.5" fill="#8d97a8"/>
+  </g>
+
+  <!-- Sidebar footer -->
+  <line x1="8" y1="181" x2="64" y2="181" stroke="#22262f" stroke-width="0.8"/>
+  <rect x="10" y="186" width="18" height="6" rx="2" fill="#232833"/>
+  <circle cx="58" cy="189" r="3" fill="#232833"/>
+
+  <!-- Top tab bar (sheet-tabs) -->
+  <path fill="#1d2028" d="M84 22V14a5 5 0 0 1 5-5h46a5 5 0 0 1 5 5v8h165a7 7 0 0 1 7 7v156a7 7 0 0 1-7 7H79a7 7 0 0 1-7-7V29a7 7 0 0 1 7-7z"/>
+  <rect x="92" y="14" width="32" height="3" rx="1.5" fill="#e6eaf2"/>
+  <rect x="149" y="14" width="26" height="3" rx="1.5" fill="#737d90"/>
+  <rect x="186" y="14" width="18" height="3" rx="1.5" fill="#5e6778"/>
+  <rect x="215" y="12.5" width="7" height="6" rx="2" fill="#262b36"/>
+  <path d="M218.5 14v3M217 15.5h3" stroke="#9aa4b5" stroke-width="0.9" stroke-linecap="round"/>
+
+  <!-- Window controls (Linux style) -->
+  <g fill="#5b6374">
+    <rect x="282" y="15" width="6" height="1" rx="0.5"/>
+    <rect x="293" y="12.5" width="5.5" height="5.5" rx="0.8" fill="none" stroke="#5b6374" stroke-width="0.9"/>
+    <path d="M304.5 12.8l4.5 4.5M309 12.8l-4.5 4.5" stroke="#5b6374" stroke-width="0.9" stroke-linecap="round"/>
+  </g>
+
+  <!-- Sheet outer border -->
+  <rect x="72" y="22" width="240" height="170" rx="7" fill="none" stroke="#2c313d" stroke-width="0.8"/>
+
+  <!-- Split dividers inside sheet -->
+  <line x1="168" y1="22" x2="168" y2="192" stroke="#2a2f3a" stroke-width="1"/>
+  <line x1="244" y1="22" x2="244" y2="192" stroke="#2a2f3a" stroke-width="1"/>
+
+  <!-- Pane headers (sheet-pane height: 32) -->
+  <line x1="72" y1="36" x2="244" y2="36" stroke="#262b36" stroke-width="0.8"/>
+  <rect x="80" y="28" width="38" height="2.6" rx="1.3" fill="#dce1eb"/>
+  <rect x="140" y="27.5" width="20" height="3.6" rx="1.8" fill="#2c3852"/>
+  <rect x="176" y="28" width="34" height="2.6" rx="1.3" fill="#8f99ab"/>
+  <rect x="220" y="27.5" width="16" height="3.6" rx="1.8" fill="#252a34"/>
+
+  <!-- Focused left pane accent border -->
+  <rect x="72.5" y="22.5" width="95" height="169" rx="6.5" fill="none" stroke="#4f7cff" stroke-width="1" opacity="0.7"/>
+
+  <!-- Left pane terminal lines -->
+  <g fill="#aeb8c9">
+    <rect x="81" y="47" width="44" height="2.5" rx="1.2" fill="#4cc38a" opacity="0.85"/>
+    <rect x="81" y="56" width="66" height="2.4" rx="1.2" opacity="0.65"/>
+    <rect x="81" y="64" width="52" height="2.4" rx="1.2" opacity="0.5"/>
+    <rect x="81" y="72" width="72" height="2.4" rx="1.2" opacity="0.65"/>
+    <rect x="81" y="84" width="38" height="2.4" rx="1.2" fill="#7aa2ff" opacity="0.8"/>
+    <rect x="81" y="92" width="61" height="2.4" rx="1.2" opacity="0.55"/>
+    <rect x="81" y="100" width="48" height="2.4" rx="1.2" opacity="0.45"/>
+    <rect x="81" y="112" width="70" height="2.4" rx="1.2" opacity="0.6"/>
+    <rect x="81" y="120" width="58" height="2.4" rx="1.2" opacity="0.48"/>
+    <rect x="81" y="132" width="26" height="2.4" rx="1.2" fill="#e5b84f" opacity="0.8"/>
+    <rect x="81" y="142" width="54" height="2.4" rx="1.2" opacity="0.5"/>
+  </g>
+  <rect x="81" y="153" width="5" height="8" rx="1" fill="#4f7cff" opacity="0.9"/>
+
+  <!-- Right pane (veiled inactive terminal) -->
+  <rect x="168.5" y="22.5" width="75" height="169" fill="#13151a" opacity="0.22"/>
+  <g fill="#7d8799" opacity="0.55">
+    <rect x="176" y="47" width="46" height="2.4" rx="1.2"/>
+    <rect x="176" y="55" width="56" height="2.4" rx="1.2"/>
+    <rect x="176" y="63" width="38" height="2.4" rx="1.2"/>
+    <rect x="176" y="75" width="52" height="2.4" rx="1.2"/>
+    <rect x="176" y="83" width="42" height="2.4" rx="1.2"/>
+    <rect x="176" y="95" width="58" height="2.4" rx="1.2"/>
+    <rect x="176" y="103" width="35" height="2.4" rx="1.2"/>
+    <rect x="176" y="115" width="50" height="2.4" rx="1.2"/>
+  </g>
+
+  <!-- Right side panel (files / changes) -->
+  <line x1="244" y1="36" x2="312" y2="36" stroke="#262b36" stroke-width="0.8"/>
+  <rect x="251" y="27.5" width="20" height="4" rx="1.5" fill="#2b3344"/>
+  <rect x="275" y="28" width="18" height="2.6" rx="1.3" fill="#6f7a8c"/>
+  <g fill="#8c96a8">
+    <rect x="252" y="46" width="34" height="2.4" rx="1.2" opacity="0.7"/>
+    <rect x="258" y="54" width="38" height="2.4" rx="1.2" opacity="0.55"/>
+    <rect x="258" y="62" width="30" height="2.4" rx="1.2" opacity="0.55"/>
+    <rect x="252" y="72" width="28" height="2.4" rx="1.2" opacity="0.7"/>
+    <rect x="258" y="80" width="42" height="2.4" rx="1.2" fill="#4cc38a" opacity="0.65"/>
+    <rect x="258" y="88" width="36" height="2.4" rx="1.2" fill="#e56b7a" opacity="0.65"/>
+    <rect x="252" y="98" width="40" height="2.4" rx="1.2" opacity="0.55"/>
+    <rect x="252" y="108" width="32" height="2.4" rx="1.2" opacity="0.5"/>
+  </g>
+</svg>

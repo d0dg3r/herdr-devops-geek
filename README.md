@@ -1,0 +1,143 @@
+# DevOps Geek — Herdr Window
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Platform](https://img.shields.io/badge/Herdr-Layout%20%26%20Mods-5b8def)](#architecture)
+
+**DevOps Geek** is a multi-machine, agent-first cockpit layout and mod suite for [Herdr](https://herdr.dev) (`herdr-app`). It combines a calm two-zone workspace sidebar, unified cross-machine repository management, an interactive embedded browser with persistent logins & incognito tabs, multi-forge GitHub/Forgejo integration, quota tracking, and session recovery — all versioned cleanly as symlinks into `~/.config/herdr-app/`.
+
+![DevOps Geek Cockpit for Herdr](docs/assets/screenshot.jpg)
+
+## Key Features
+
+- **Two-Zone Cockpit Sidebar (`hw-sidebar`)**
+  - **`AKTIV` Zone**: Consolidated cards for repositories with running coding agents, showing branch, fork badge, live `PRs · N` / `Issues · N` / `Notif · N` pills, and rich agent metadata (model, effort, context %, age).
+  - **Stable Ordering, Pinning & Drag-and-Drop**: Zero jumping when switching spaces or when agent states change. Toggle between `Manuell`, `A–Z`, and `Status`; pin favorites to the top; drag cards with clear drop bars; or jump directly to top/bottom via context menu.
+  - **Recursive Auto-Discovery Tree**: Pick a local folder via the native OS picker or browse remote machines interactively (`..`, `~`, clickable subdirectories) — ignores symlinks and build dirs (`node_modules`, `target`, `dist`, `.venv`, etc.).
+  - **Host Telemetry & Idle Cleanup**: Compact CPU / GPU / RAM / DSK telemetry bar per connected host and one-click closing of spaces without running agents.
+- **Unified Cross-Machine Repo View**
+  - Switch between **Machine View** and **Unified Repo View** (`Alt+Shift+U`) to merge identical Git repositories across local and remote machines into a single `AKTIV` card and collapsible tree with clickable machine pills.
+  - Uses each terminal's live working directory (`pane.cwd`) rather than stale creation paths.
+- **Tabbed Right-Side Viewer & Interactive Embedded Browser (`hw-viewer`)**
+  - View images, PDFs (rendered pages + text mode), Markdown, code, and live web pages in tabs inside the right side panel.
+  - **Persistent Chromium Profile**: Sign in once to GitHub, Forgejo, or docs — sessions survive restarts via a dedicated local profile directory.
+  - **Native CDP Incognito Mode**: Open any URL side-by-side in an isolated incognito browser context (`Target.createBrowserContext`) with one-click session reset (`Leeren`).
+  - **Smart `Ctrl+Click` Link Chooser**: Choose per link between *Intern (with login)*, *Inkognito (logged out)*, and *Extern (system browser)*, or switch the default mode (`Fragen` / `Intern` / `Extern`) right from the tab bar.
+- **Multi-Forge Integration (`hw-forge`)**
+  - GitHub & Forgejo PRs, Issues, and Notifications in the right panel (`Dieses Repo` / `Meine Inbox`).
+  - **Fork + Upstream Aggregation**: Automatically detects forks (via Git remotes and Forge API) and merges fork + upstream items with `Alle` / `Fork` / `Upstream` filter chips.
+  - **`Alle gelesen`**: Mark all visible notifications as read (repo-scoped in `Dieses Repo`, forge-wide in `Meine Inbox`) with live pill updates.
+  - **Secret-Free Configuration**: Zero tokens in Git or shared state — uses `gh` CLI, OS keyring (`secret-tool`), or env vars.
+  - **Auto-Follow & Caching**: Follows the active space immediately with stale-while-revalidate caching.
+- **Fast File Browser & Repo Search (`hw-files`, `hw-search`)**
+  - Auto-following file browser with 60 s directory LRU cache and fast `rg` / `git grep` search across local and remote machines.
+- **Agent Quotas & Budgets (`hw-quota`)**
+  - Tracks ToS-safe local CLI/drop-in quota readings with threshold colors and status-bar chip (`Alt+Shift+Y`).
+- **Session Resume (`hw-sessions`)**
+  - Indexes active agent sessions and offers clean recovery after restarts (`Alt+Shift+R`).
+- **Status Bar & Panel Switcher (`hw-status`, `hw-panel-bar`)**
+  - Shows active machine/branch, quota chip, unread Forge count, and attention cycling (`Ctrl+Shift+J`), plus a dedicated quit button (`⏻`) in the sidebar footer.
+
+## Quickstart
+
+### Prerequisites
+
+- **Herdr** (`herdr-app` & `hc`) installed
+- `bash`, `jq`, and `node` (Node.js 20+)
+
+### Installation
+
+```bash
+git clone https://github.com/d0dg3r/herdr-devops-geek.git
+cd herdr-devops-geek
+
+# Preview symlinks and key merges without modifying anything
+./scripts/link.sh --dry-run
+
+# Link layout, keys, and all hw-* mods into ~/.config/herdr-app/
+./scripts/link.sh
+```
+
+Then open **Herdr → Settings → Look** and select **DevOps Geek**.
+
+To target a different config directory, set `HERDR_CONFIG_DIR`:
+
+```bash
+HERDR_CONFIG_DIR=/path/to/herdr-app ./scripts/link.sh
+```
+
+To cleanly uninstall (removes only symlinks and key sections belonging to this repo):
+
+```bash
+./scripts/link.sh --unlink
+```
+
+## Optional Dependencies
+
+| Tool | Purpose |
+| --- | --- |
+| `chromium` / `google-chrome` | Interactive embedded browser & incognito tabs in `hw-viewer` |
+| `pdftoppm` / `pdftotext` / `pdfinfo` (`poppler`) | PDF page rendering & text extraction in `hw-viewer` |
+| `gh` | GitHub PRs, Issues, Notifications, and repo metadata in `hw-forge` |
+| `secret-tool` (`libsecret`) | Keyring-backed Forgejo tokens without plaintext secrets |
+| `rg` (`ripgrep`) | Fast repository search in `hw-search` (falls back to `git grep`) |
+
+## Keyboard Shortcuts
+
+Defined in [`keys/devops-geek.json`](keys/devops-geek.json) under `layout:devops-geek` (merged losslessly into `keys.json`):
+
+| Shortcut | Action |
+| --- | --- |
+| `Ctrl+Shift+B` | Toggle sidebar (expand / fold to rail) |
+| `Alt+Shift+B` | Toggle right side panel |
+| `Alt+Shift+U` | Toggle Machine View / Unified Repo View |
+| `Alt+Shift+F` | Toggle & focus repository search (`hw-search`) |
+| `Alt+Shift+G` | Open Forge inbox (`hw-forge`) |
+| `Alt+Shift+Y` | Toggle Agent Quotas overlay (`hw-quota`) |
+| `Alt+Shift+R` | Open Session Resume overlay (`hw-sessions`) |
+| `Ctrl+Shift+J` | Cycle to next agent needing attention |
+| `Alt+Shift+Q` | Toggle prompt queue drawer |
+| `Ctrl+Shift+F1` .. `F7` | Switch right panel (`files`, `changes`, `search`, `show`, `review`, `viewer`, `forge`) |
+
+## Architecture
+
+```text
+herdr-devops-geek/
+├── layouts/
+│   ├── devops-geek.json   # Layout tree & Look options (title: "DevOps Geek")
+│   └── devops-geek.svg    # Settings preview graphic
+├── keys/
+│   └── devops-geek.json   # Layout-scoped keybindings
+├── mods/
+│   ├── hw-sidebar/        # Two-Zone Cockpit, discovery, unified view, DnD, telemetry
+│   ├── hw-viewer/         # Tabbed viewer + CDP Chromium browser & incognito sidecar
+│   ├── hw-forge/          # GitHub & Forgejo PRs/Issues/Notifications + fork aggregation
+│   ├── hw-files/          # Auto-following remote/local file browser with LRU cache
+│   ├── hw-search/         # ripgrep / git grep panel
+│   ├── hw-quota/          # Quota & budget tracker overlay
+│   ├── hw-sessions/       # Session recovery index & overlay
+│   ├── hw-panel-bar/      # Right-panel tab switcher
+│   └── hw-status/         # Bottom status bar & attention cycler
+├── scripts/
+│   ├── link.sh            # Idempotent symlink & jq key-merge helper
+│   ├── check.sh           # Quality gate (node --test + optional herdr-app check)
+│   └── hooks/pre-commit   # Optional pre-commit hook
+├── tests/                 # Node unit & hygiene contract tests
+└── docs/                  # ADRs, research notes, and README assets
+```
+
+## Development & Verification
+
+```bash
+# Run unit & hygiene tests
+./scripts/check.sh
+
+# Strict mode (also runs `herdr-app check` on all 9 hw-* mods)
+./scripts/check.sh --strict
+
+# Optional: enable pre-commit hook
+git config core.hooksPath scripts/hooks
+```
+
+## License
+
+[MIT](LICENSE)

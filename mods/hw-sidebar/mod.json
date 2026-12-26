@@ -1,0 +1,12 @@
+{
+  "place": "none",
+  "title": "Sidebar",
+  "palette": [
+    {
+      "title": "Spaces ohne Agent schließen",
+      "command": "hw-sidebar.close-idle-spaces",
+      "group": "Sidebar",
+      "words": ["close", "shell", "idle", "cleanup", "aufräumen"]
+    }
+  ]
+}

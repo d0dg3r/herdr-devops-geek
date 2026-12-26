@@ -1,0 +1,17 @@
+{
+  "name": "herdr-devops-geek",
+  "version": "1.0.0",
+  "private": false,
+  "description": "DevOps Geek — a multi-machine, agent-first cockpit layout and mod suite for Herdr",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/d0dg3r/herdr-devops-geek.git"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "check": "./scripts/check.sh",
+    "check:strict": "./scripts/check.sh --strict"
+  }
+}

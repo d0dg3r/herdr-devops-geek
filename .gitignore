@@ -1,0 +1,12 @@
+.DS_Store
+node_modules/
+dist/
+*.log
+.env
+.env.*
+*.swp
+.idea/
+.vscode/
+.scratch/
+mods/*/gpui-kit.d.ts
+mods/*/jsconfig.json

@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Zweck: Pre-Commit-Hook für herdr-window.
+#        Führt vor jedem Commit das zentrale Qualitäts-Gate `./scripts/check.sh` aus.
+# Aktivierung: git config core.hooksPath scripts/hooks
+
+set -euo pipefail
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+exec "$REPO_ROOT/scripts/check.sh"
