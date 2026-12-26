@@ -57,7 +57,7 @@ cd herdr-devops-geek
 ./scripts/link.sh
 ```
 
-Then open **Herdr → Settings → Look** and select **DevOps Geek**.
+Then open **Herdr → Settings → Look → Layout** and select **DevOps Geek**.
 
 To target a different config directory, set `HERDR_CONFIG_DIR`:
 
@@ -95,8 +95,8 @@ Defined in [`keys/devops-geek.json`](keys/devops-geek.json) under `layout:devops
 | `Alt+Shift+Y` | Toggle Agent Quotas overlay (`hw-quota`) |
 | `Alt+Shift+R` | Open Session Resume overlay (`hw-sessions`) |
 | `Ctrl+Shift+J` | Cycle to next agent needing attention |
-| `Alt+Shift+Q` | Toggle prompt queue drawer |
-| `Ctrl+Shift+F1` .. `F7` | Switch right panel (`files`, `changes`, `search`, `show`, `review`, `viewer`, `forge`) |
+| `Alt+Shift+Q` | Toggle prompt queue drawer (`hw-queue`) |
+| `Ctrl+Shift+F1` .. `F5` | Switch right panel (`files`, `changes`, `search`, `viewer`, `forge`) |
 
 ## Architecture
 
@@ -116,6 +116,7 @@ herdr-devops-geek/
 │   ├── hw-quota/          # Quota & budget tracker overlay
 │   ├── hw-sessions/       # Session recovery index & overlay
 │   ├── hw-panel-bar/      # Right-panel tab switcher
+│   ├── hw-queue/          # Local floating prompt queue drawer with hc auto-dispatch
 │   └── hw-status/         # Bottom status bar & attention cycler
 ├── scripts/
 │   ├── link.sh            # Idempotent symlink & jq key-merge helper
@@ -131,7 +132,7 @@ herdr-devops-geek/
 # Run unit & hygiene tests
 ./scripts/check.sh
 
-# Strict mode (also runs `herdr-app check` on all 9 hw-* mods)
+# Strict mode (also runs `herdr-app check` on all 10 hw-* mods)
 ./scripts/check.sh --strict
 
 # Optional: enable pre-commit hook

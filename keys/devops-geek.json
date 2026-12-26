@@ -5,16 +5,14 @@
     "ctrl-shift-f1": "hw-panel-bar.toggle:files",
     "ctrl-shift-f2": "hw-panel-bar.toggle:changes",
     "ctrl-shift-f3": "hw-panel-bar.toggle:search",
-    "ctrl-shift-f4": "hw-panel-bar.toggle:show",
-    "ctrl-shift-f5": "hw-panel-bar.toggle:review",
-    "ctrl-shift-f6": "hw-panel-bar.toggle:viewer",
-    "ctrl-shift-f7": "hw-panel-bar.toggle:forge",
+    "ctrl-shift-f4": "hw-panel-bar.toggle:viewer",
+    "ctrl-shift-f5": "hw-panel-bar.toggle:forge",
     "alt-shift-f": "hw-search.toggle",
     "alt-shift-u": "hw-sidebar.toggle-view",
     "alt-shift-g": "hw-forge.open-inbox",
     "alt-shift-y": "hw-quota.toggle",
     "alt-shift-r": "hw-sessions.open",
     "ctrl-shift-j": "hw-status.next-attention",
-    "alt-shift-q": "cockpit.queue"
+    "alt-shift-q": "hw-queue.toggle"
   }
 }

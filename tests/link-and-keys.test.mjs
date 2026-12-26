@@ -57,7 +57,7 @@ afterEach(() => {
   }
 });
 
-const EXPECTED_PANELS = ["files", "changes", "search", "viewer", "forge", "show", "review"];
+const EXPECTED_PANELS = ["files", "changes", "search", "viewer", "forge"];
 
 function isValidHerdrAction(value) {
   if (typeof value === "string" && value.length > 0) {
@@ -111,7 +111,7 @@ describe("keys/devops-geek.json contract", () => {
     }
   });
 
-  it("defines required Linux bindings for panels, hw-search, attention, queue, and sidebar", () => {
+  it("defines required Linux bindings for panels, hw-search, attention, and sidebar", () => {
     const data = JSON.parse(readFileSync(KEYS_FILE, "utf8"));
     assert.equal(Object.hasOwn(data, "mod:hw-search"), false, "redundant mod:hw-search section must be omitted");
     const layoutBindings = data["layout:devops-geek"];
@@ -133,8 +133,8 @@ describe("keys/devops-geek.json contract", () => {
       "missing hw-status.next-attention binding",
     );
     assert.ok(
-      actions.includes("cockpit.queue"),
-      "missing cockpit.queue binding",
+      actions.includes("hw-queue.toggle"),
+      "missing hw-queue.toggle binding",
     );
     assert.ok(
       actions.includes("hw-sidebar.toggle"),

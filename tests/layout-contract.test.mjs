@@ -135,7 +135,7 @@ describe("devops-geek layout contract", () => {
     assert.equal(panelBody.active, "files");
     assert.deepEqual(
       panelBody.children.map((child) => child.id),
-      ["files", "changes", "search", "viewer", "forge", "show", "review"],
+      ["files", "changes", "search", "viewer", "forge"],
     );
 
     const files = byId.get("files");
@@ -143,18 +143,12 @@ describe("devops-geek layout contract", () => {
     const search = byId.get("search");
     const viewer = byId.get("viewer");
     const forge = byId.get("forge");
-    const show = byId.get("show");
-    const review = byId.get("review");
     assert.equal(files?.content?.mod, "hw-files");
     assert.equal(changes?.content?.mod, "changes");
     assert.equal(changes?.content?.props?.bare, true);
     assert.equal(search?.content?.mod, "hw-search");
     assert.equal(viewer?.content?.mod, "hw-viewer");
     assert.equal(forge?.content?.mod, "hw-forge");
-    assert.equal(show?.content?.mod, "cockpit");
-    assert.deepEqual(show?.content?.props, { app: "show" });
-    assert.equal(review?.content?.mod, "cockpit");
-    assert.deepEqual(review?.content?.props, { app: "review" });
 
     for (const [id, mod] of [
       ["quota-poller", "hw-quota"],
@@ -186,8 +180,7 @@ describe("devops-geek layout contract", () => {
     assert.equal(queue.edge, "right");
     assert.equal(queue.align, "center");
     assert.equal(queue.peek, 44);
-    assert.equal(queue.content?.mod, "cockpit");
-    assert.deepEqual(queue.content?.props, { app: "queue" });
+    assert.equal(queue.content?.mod, "hw-queue");
   });
 
   it("sets no hardcoded theme and references no forbidden community mods", () => {
@@ -196,7 +189,7 @@ describe("devops-geek layout contract", () => {
 
     const nodes = collectNodes(layout);
     const mods = nodes.flatMap((node) => collectReferencedMods(node));
-    const forbidden = ["herdr-powertools", "t3", "over9k"];
+    const forbidden = ["herdr-powertools", "t3", "over9k", "cockpit"];
     for (const mod of mods) {
       for (const token of forbidden) {
         assert.equal(

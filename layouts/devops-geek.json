@@ -20,10 +20,7 @@
     {
       "id": "queue",
       "content": {
-        "mod": "cockpit",
-        "props": {
-          "app": "queue"
-        }
+        "mod": "hw-queue"
       },
       "edge": "right",
       "align": "center",
@@ -515,26 +512,6 @@
                           "type": "block",
                           "content": {
                             "mod": "hw-forge"
-                          }
-                        },
-                        {
-                          "id": "show",
-                          "type": "block",
-                          "content": {
-                            "mod": "cockpit",
-                            "props": {
-                              "app": "show"
-                            }
-                          }
-                        },
-                        {
-                          "id": "review",
-                          "type": "block",
-                          "content": {
-                            "mod": "cockpit",
-                            "props": {
-                              "app": "review"
-                            }
                           }
                         }
                       ]
