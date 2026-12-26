@@ -59,6 +59,8 @@ cd herdr-devops-geek
 
 Then open **Herdr → Settings → Look → Layout** and select **DevOps Geek**.
 
+For the neon look, pick the **cyberpunk** theme in the theme picker (or set `"theme": "cyberpunk"` in `settings.json`). The layout itself sets no theme, so any other theme keeps working.
+
 To target a different config directory, set `HERDR_CONFIG_DIR`:
 
 ```bash
@@ -107,6 +109,8 @@ herdr-devops-geek/
 │   └── devops-geek.svg    # Settings preview graphic
 ├── keys/
 │   └── devops-geek.json   # Layout-scoped keybindings
+├── themes/
+│   └── cyberpunk.json     # Optional neon dark theme
 ├── mods/
 │   ├── hw-sidebar/        # Two-Zone Cockpit, discovery, unified view, DnD, telemetry
 │   ├── hw-viewer/         # Tabbed viewer + CDP Chromium browser & incognito sidecar
