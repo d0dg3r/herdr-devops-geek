@@ -1,3 +1,10 @@
 {
-  "title": "Quotas"
+  "title": "Quotas",
+  "palette": [
+    {
+      "title": "Agent Quotas & Budgets",
+      "command": "hw-quota.toggle",
+      "words": "quota limits budget usage claude cursor agy opencode"
+    }
+  ]
 }

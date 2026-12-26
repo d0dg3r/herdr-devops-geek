@@ -28,7 +28,13 @@ export function isQuotaIndicatorEnabled(options) {
 export function resolveQuotaChip(summary, options) {
   if (!isQuotaIndicatorEnabled(options)) return null;
   const chip = summary?.chip;
-  if (!chip || typeof chip.text !== "string" || !chip.text) return null;
+  if (!chip || typeof chip.text !== "string" || !chip.text) {
+    return {
+      text: "Quotas",
+      severity: "ok",
+      stale: false,
+    };
+  }
   return {
     text: chip.text,
     severity: chip.severity || "ok",

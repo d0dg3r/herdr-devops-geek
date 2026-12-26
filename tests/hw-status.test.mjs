@@ -10,6 +10,7 @@ import {
   aggregateAttention,
   getActivePanel,
   pickNextAttentionAgent,
+  resolveQuotaChip,
   resolveStatusContext,
   statusPanelToggleCommands,
 } from "../mods/hw-status/model.js";
@@ -257,5 +258,39 @@ describe("hw-status statusPanelToggleCommands", () => {
         );
       }
     }
+  });
+});
+
+describe("hw-status resolveQuotaChip", () => {
+  it("returns a fallback Quotas chip when indicator is enabled and no collector data is present", () => {
+    const expected = { text: "Quotas", severity: "ok", stale: false };
+    assert.deepEqual(resolveQuotaChip(null, {}), expected);
+    assert.deepEqual(resolveQuotaChip({}, { quota_indicator: true }), expected);
+    assert.deepEqual(resolveQuotaChip({ chip: { text: "" } }, undefined), expected);
+  });
+
+  it("passes through live quota chip data when summary.chip.text is present", () => {
+    assert.deepEqual(
+      resolveQuotaChip(
+        { chip: { text: "Claude 82%", severity: "warning", stale: true } },
+        {},
+      ),
+      { text: "Claude 82%", severity: "warning", stale: true },
+    );
+    assert.deepEqual(
+      resolveQuotaChip({ chip: { text: "Claude 12%" } }, { quota_indicator: true }),
+      { text: "Claude 12%", severity: "ok", stale: false },
+    );
+  });
+
+  it("returns null when quota_indicator is explicitly false even with live data", () => {
+    assert.equal(
+      resolveQuotaChip(
+        { chip: { text: "Claude 95%", severity: "critical", stale: false } },
+        { quota_indicator: false },
+      ),
+      null,
+    );
+    assert.equal(resolveQuotaChip(null, { quota_indicator: false }), null);
   });
 });
