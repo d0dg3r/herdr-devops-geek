@@ -1428,18 +1428,18 @@ export default class HwForge extends View {
             el.child(
               h_flex()
                 .id("hw-forge-mark-all-read")
-                .h(ROW.sm)
-                .px(SPACE.md)
+                .size(ROW.sm)
                 .flex_none()
+                .flex()
                 .items_center()
+                .justify_center()
                 .rounded(RADIUS.md)
-                .bg(t.hover)
-                .map(text("body"))
                 .text_color(this.markingAllRead ? t.dim : t.muted)
+                .accessibility_label("Alle gelesen")
                 .when(!this.markingAllRead, (btn) =>
                   btn
                     .cursor_pointer()
-                    .hover((s) => s.bg(t.selected).text_color(t.foreground))
+                    .hover((s) => s.bg(t.hover).text_color(t.foreground))
                     .on_click((_e, evCx) => {
                       this.markAllRead(filteredList, { scopeAll: this.mode === "inbox" }, evCx);
                     }),
@@ -1449,7 +1449,11 @@ export default class HwForge extends View {
                     ? "Alle ungelesenen Notifications als gelesen markieren"
                     : "Alle Notifications dieses Repos als gelesen markieren",
                 )
-                .child(this.markingAllRead ? "Markiere…" : "Alle gelesen"),
+                .child(
+                  this.markingAllRead
+                    ? svg("mods/workspace-chrome/spinner.svg").size(ICON.md).spin(900)
+                    : svg("mods/workspace-chrome/circle-check.svg").size(ICON.md),
+                ),
             ),
           ),
       )
