@@ -18,6 +18,7 @@ import {
   QUEUE_SHARED_KEY,
   buildHcSendArgs,
   clearQueue,
+  collectBusySeenIds,
   enqueuePrompt,
   moveQueueItem,
   normalizeQueueItems,
@@ -58,6 +59,7 @@ export default class HwQueue extends View {
   init(_props, cx) {
     this.alive = true;
     this.inflight = new Set();
+    this.busySeen = new Set();
     this.sendingId = null;
     this.autoPaused = false;
     this.lastError = null;
@@ -152,8 +154,11 @@ export default class HwQueue extends View {
   }
 
   tryAutoDispatch(cx) {
+    const items = this.readItems();
+    const agentList = agents();
+    this.busySeen = collectBusySeenIds(items, agentList, this.busySeen);
     if (this.autoPaused || this.inflight.size > 0) return;
-    const candidate = pickNextAutoSendItem(this.readItems(), agents(), this.inflight);
+    const candidate = pickNextAutoSendItem(items, agentList, this.inflight, this.busySeen);
     if (!candidate) return;
     this.sendItem(candidate, cx);
   }
@@ -248,7 +253,7 @@ export default class HwQueue extends View {
       .tooltip(
         this.autoPaused
           ? "Auto-send is paused. Click to resume."
-          : "Sends the next prompt when its agent is idle or done. Click to pause.",
+          : "Sends each prompt after its agent finishes its next turn. Click to pause.",
       )
       .on_click((_e, cx) => {
         this.autoPaused = !this.autoPaused;
@@ -290,7 +295,7 @@ export default class HwQueue extends View {
           .text_color(colors.muted)
           .truncate()
           .child(
-            `${item.spaceName || item.terminal} · ${item.autoSend ? "auto" : "manual"}${
+            `${item.spaceName || item.terminal} · ${item.autoSend ? "after next turn" : "manual"}${
               isSending ? " · sending…" : ""
             }`,
           ),
@@ -309,7 +314,7 @@ export default class HwQueue extends View {
         this.iconButton(
           `hw-queue-auto-${item.id}`,
           ICON_AUTO,
-          item.autoSend ? "Auto-send on for this prompt" : "Manual: send with Send now only",
+          item.autoSend ? "Auto-send after the agent's next turn" : "Manual: send with Send now only",
           colors,
           (cx) => {
             this.writeItems(toggleItemAutoSend(this.readItems(), item.id));
@@ -406,7 +411,7 @@ export default class HwQueue extends View {
                   .py(SPACE.xs)
                   .map(text("meta"))
                   .text_color(colors.muted)
-                  .child("No prompts queued. They are sent when the agent is idle.")
+                  .child("No prompts queued. Each is sent after the agent finishes its next turn.")
               : v_flex()
                   .w_full()
                   .gap(SPACE.xs)

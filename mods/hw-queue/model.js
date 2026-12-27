@@ -149,10 +149,47 @@ export function isTerminalReadyForAutoSend(status) {
   return status === "idle" || status === "done";
 }
 
+function isAgentBusy(status) {
+  return status === "working" || status === "blocked";
+}
+
 /**
- * Picks the first FIFO queue item whose target agent is ready for auto-dispatch.
+ * Returns the IDs of queued items whose agent has been seen working or blocked
+ * (carrying over earlier sightings for items that are still queued).
  */
-export function pickNextAutoSendItem(items, agentsList = [], inflightIds = new Set()) {
+export function collectBusySeenIds(items, agentsList = [], seen = new Set()) {
+  const list = normalizeQueueItems(items);
+  const agents = Array.isArray(agentsList) ? agentsList : [];
+  const statusByAddress = new Map();
+  for (const agent of agents) {
+    if (agent && typeof agent.address === "string") {
+      statusByAddress.set(agent.address, agent.status);
+    }
+  }
+  const next = new Set();
+  for (const item of list) {
+    if (seen instanceof Set && seen.has(item.id)) next.add(item.id);
+    else if (isAgentBusy(statusByAddress.get(item.terminal))) next.add(item.id);
+  }
+  return next;
+}
+
+/**
+ * True once the agent has finished a turn after the item was queued: its state
+ * changed after createdAt, or it was seen busy since then. `since` alone misses
+ * agents whose core omits it; the busy sighting alone misses turns shorter than
+ * one dispatch tick.
+ */
+export function hasFinishedTurnSinceQueued(item, agent, busySeenIds = new Set()) {
+  if (!item || !agent || !isTerminalReadyForAutoSend(agent.status)) return false;
+  if (busySeenIds instanceof Set && busySeenIds.has(item.id)) return true;
+  return typeof agent.since === "number" && agent.since > item.createdAt;
+}
+
+/**
+ * Picks the first FIFO queue item whose target agent has finished a turn since it was queued.
+ */
+export function pickNextAutoSendItem(items, agentsList = [], inflightIds = new Set(), busySeenIds = new Set()) {
   const list = normalizeQueueItems(items);
   const agents = Array.isArray(agentsList) ? agentsList : [];
   const byAddress = new Map();
@@ -165,9 +202,7 @@ export function pickNextAutoSendItem(items, agentsList = [], inflightIds = new S
   for (const item of list) {
     if (!item.autoSend) continue;
     if (inflightIds instanceof Set && inflightIds.has(item.id)) continue;
-    const agent = byAddress.get(item.terminal);
-    if (!agent) continue;
-    if (isTerminalReadyForAutoSend(agent.status)) {
+    if (hasFinishedTurnSinceQueued(item, byAddress.get(item.terminal), busySeenIds)) {
       return item;
     }
   }

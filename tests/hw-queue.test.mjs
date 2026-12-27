@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   buildHcSendArgs,
   clearQueue,
+  collectBusySeenIds,
   enqueuePrompt,
   isTerminalReadyForAutoSend,
   moveQueueItem,
@@ -80,27 +81,60 @@ describe("hw-queue model", () => {
     assert.equal(fallback.label, "infra");
   });
 
-  it("auto-dispatches only FIFO items whose agent is idle or done and not inflight", () => {
+  it("auto-dispatches only FIFO items whose agent finished a turn after queueing and not inflight", () => {
     assert.equal(isTerminalReadyForAutoSend("idle"), true);
     assert.equal(isTerminalReadyForAutoSend("done"), true);
     assert.equal(isTerminalReadyForAutoSend("working"), false);
     assert.equal(isTerminalReadyForAutoSend("blocked"), false);
 
     const items = [
-      { id: "q1", terminal: "t1", text: "still working", autoSend: true },
-      { id: "q2", terminal: "t2", text: "manual only", autoSend: false },
-      { id: "q3", terminal: "t3", text: "ready", autoSend: true },
+      { id: "q1", terminal: "t1", text: "still working", autoSend: true, createdAt: 100 },
+      { id: "q2", terminal: "t2", text: "manual only", autoSend: false, createdAt: 100 },
+      { id: "q3", terminal: "t3", text: "ready", autoSend: true, createdAt: 100 },
     ];
     const agentsList = [
-      { address: "t1", status: "working" },
-      { address: "t2", status: "idle" },
-      { address: "t3", status: "done" },
+      { address: "t1", status: "working", since: 50 },
+      { address: "t2", status: "idle", since: 500 },
+      { address: "t3", status: "done", since: 500 },
     ];
 
     const picked = pickNextAutoSendItem(items, agentsList, new Set());
     assert.equal(picked?.id, "q3");
     assert.deepEqual(buildHcSendArgs(picked), ["send", "t3", "ready"]);
     assert.equal(pickNextAutoSendItem(items, agentsList, new Set(["q3"])), null);
+  });
+
+  it("holds a prompt queued while its agent was already idle until the next turn ends", () => {
+    const items = [{ id: "q1", terminal: "t1", text: "follow-up", autoSend: true, createdAt: 1000 }];
+
+    assert.equal(pickNextAutoSendItem(items, [{ address: "t1", status: "idle", since: 400 }]), null);
+    assert.equal(pickNextAutoSendItem(items, [{ address: "t1", status: "done", since: 400 }]), null);
+    assert.equal(pickNextAutoSendItem(items, [{ address: "t1", status: "idle", since: null }]), null);
+
+    assert.equal(pickNextAutoSendItem(items, [{ address: "t1", status: "idle", since: 2000 }])?.id, "q1");
+  });
+
+  it("uses busy sightings when the agent reports no since time", () => {
+    const items = [
+      { id: "q1", terminal: "t1", text: "a", autoSend: true, createdAt: 1000 },
+      { id: "q2", terminal: "t2", text: "b", autoSend: true, createdAt: 1000 },
+    ];
+
+    const seen = collectBusySeenIds(items, [
+      { address: "t1", status: "working", since: null },
+      { address: "t2", status: "idle", since: null },
+    ]);
+    assert.deepEqual([...seen], ["q1"]);
+
+    const later = [
+      { address: "t1", status: "idle", since: null },
+      { address: "t2", status: "idle", since: null },
+    ];
+    const carried = collectBusySeenIds(items, later, seen);
+    assert.deepEqual([...carried], ["q1"]);
+    assert.equal(pickNextAutoSendItem(items, later, new Set(), carried)?.id, "q1");
+
+    assert.deepEqual([...collectBusySeenIds([items[1]], later, carried)], []);
   });
 
   it("truncates multi-line prompt previews cleanly", () => {
