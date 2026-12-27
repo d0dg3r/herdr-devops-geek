@@ -1,5 +1,5 @@
 import { View, div, svg } from "gpui-kit";
-import { h_flex } from "gpui-base";
+import { h_flex, v_flex } from "gpui-base";
 import { checking, layout, nextCommand, run, shared, setShared, theme } from "herdr";
 import {
   PANEL_IDS,
@@ -12,6 +12,7 @@ import {
   parseTogglePanelCommand,
   resolvePanelItems,
 } from "./model.js";
+import { DOT, ICON, RADIUS, ROW, SPACE, text } from "./style.js";
 
 function runAll(commands) {
   for (const cmd of commands) {
@@ -68,17 +69,18 @@ export default class PanelBar extends View {
     const tab = (item) => {
       const on = active === item.id;
       const tip = item.hub ? `${item.label} (Hub View)` : item.label;
-      return h_flex()
+      return v_flex()
         .id(`panel-bar-${item.id}`)
         .relative()
-        .h(24)
-        .px(6)
-        .gap(4)
+        .h(ROW.xl)
+        .px(SPACE.sm)
+        .gap(SPACE.xxs)
         .flex_none()
         .items_center()
-        .rounded(6)
+        .justify_center()
+        .rounded(RADIUS.md)
         .cursor_pointer()
-        .text_size(11.5)
+        .map(text("caption"))
         .accessibility_label(tip)
         .tooltip(tip)
         .text_color(on ? t.foreground : t.muted)
@@ -86,37 +88,47 @@ export default class PanelBar extends View {
         .when(!on, (el) => el.hover((s) => s.bg(t.hover).text_color(t.foreground)))
         .on_mouse_down("left", stop)
         .on_click(() => runAll(panelToggleCommands(item.id, active)))
-        .child(svg(item.icon).size(13).flex_none())
+        .child(svg(item.icon).size(ICON.lg).flex_none())
         .child(div().child(item.label))
         .when(item.hub, (el) =>
-          el.child(div().size(4).rounded(2).flex_none().bg(on ? t.accent : t.dim)),
+          el.child(
+            div()
+              .absolute()
+              .top(SPACE.xs)
+              .right(SPACE.xs)
+              .size(DOT.sm)
+              .rounded_full()
+              .bg(on ? t.accent : t.dim),
+          ),
         )
         .when(on, (el) =>
-          el.child(div().absolute().left(6).right(6).bottom(0).h(2).rounded(1).bg(t.accent)),
+          el.child(
+            div().absolute().left(SPACE.sm).right(SPACE.sm).bottom(0).h(2).rounded_full().bg(t.accent),
+          ),
         );
     };
 
     return h_flex()
       .id("hw-panel-bar")
       .size_full()
-      .h(32)
-      .px(6)
-      .gap(2)
+      .h(ROW.xl)
+      .px(SPACE.sm)
+      .gap(SPACE.xxs)
       .items_center()
       .bg(t.chrome)
       .border_b_1()
       .border_color(t.border)
       .children(items.map(tab))
-      .child(div().flex_1().min_w(4))
+      .child(div().flex_1().min_w(SPACE.xs))
       .child(
         div()
           .id("panel-bar-close")
-          .size(24)
+          .size(ROW.sm)
           .flex_none()
           .flex()
           .items_center()
           .justify_center()
-          .rounded(6)
+          .rounded(RADIUS.md)
           .cursor_pointer()
           .text_color(t.muted)
           .hover((s) => s.bg(t.hover).text_color(t.foreground))
@@ -124,7 +136,7 @@ export default class PanelBar extends View {
           .tooltip("Close side panel")
           .on_mouse_down("left", stop)
           .on_click(() => runAll(panelCloseCommands()))
-          .child(svg("mods/pane/close.svg").size(12)),
+          .child(svg("mods/pane/close.svg").size(ICON.md)),
       );
   }
 }

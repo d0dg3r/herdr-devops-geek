@@ -465,7 +465,7 @@
                       "id": "panel-bar",
                       "type": "block",
                       "size": {
-                        "px": 32
+                        "px": 40
                       },
                       "content": {
                         "mod": "hw-panel-bar"
@@ -542,7 +542,7 @@
           "id": "status",
           "type": "block",
           "size": {
-            "px": 28
+            "px": 32
           },
           "content": {
             "mod": "hw-status"

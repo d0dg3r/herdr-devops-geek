@@ -127,7 +127,7 @@ describe("devops-geek layout contract", () => {
 
     const panelBar = byId.get("panel-bar");
     assert.equal(panelBar?.type, "block");
-    assert.deepEqual(panelBar?.size, { px: 32 });
+    assert.deepEqual(panelBar?.size, { px: 40 });
     assert.equal(panelBar?.content?.mod, "hw-panel-bar");
 
     const panelBody = byId.get("panel-body");
@@ -171,7 +171,7 @@ describe("devops-geek layout contract", () => {
 
     const status = byId.get("status");
     assert.equal(status?.type, "block");
-    assert.deepEqual(status?.size, { px: 28 });
+    assert.deepEqual(status?.size, { px: 32 });
     assert.equal(status?.content?.mod, "hw-status");
 
     assert.equal(Array.isArray(layout.floating), true, "layout must declare root floating array");
