@@ -5,6 +5,7 @@ import {
   clearQueue,
   collectBusySeenIds,
   enqueuePrompt,
+  isQueuePaused,
   isTerminalReadyForAutoSend,
   moveQueueItem,
   normalizeQueueItems,
@@ -135,6 +136,13 @@ describe("hw-queue model", () => {
     assert.equal(pickNextAutoSendItem(items, later, new Set(), carried)?.id, "q1");
 
     assert.deepEqual([...collectBusySeenIds([items[1]], later, carried)], []);
+  });
+
+  it("treats only a persisted true as a paused queue", () => {
+    assert.equal(isQueuePaused(true), true);
+    assert.equal(isQueuePaused(false), false);
+    assert.equal(isQueuePaused(undefined), false);
+    assert.equal(isQueuePaused("true"), false);
   });
 
   it("truncates multi-line prompt previews cleanly", () => {

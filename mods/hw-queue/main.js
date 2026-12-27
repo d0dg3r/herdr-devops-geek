@@ -18,11 +18,13 @@ import {
 import {
   AUTO_DISPATCH_INTERVAL_MS,
   MAX_QUEUE_ITEMS,
+  QUEUE_PAUSED_KEY,
   QUEUE_SHARED_KEY,
   buildHcSendArgs,
   clearQueue,
   collectBusySeenIds,
   enqueuePrompt,
+  isQueuePaused,
   moveQueueItem,
   normalizeQueueItems,
   pickNextAutoSendItem,
@@ -71,7 +73,6 @@ export default class HwQueue extends View {
     this.inflight = new Set();
     this.busySeen = new Set();
     this.sendingId = null;
-    this.autoPaused = false;
     this.lastError = null;
     this.scroll = ScrollHandle.new();
 
@@ -122,6 +123,10 @@ export default class HwQueue extends View {
         this.openCompose(innerCx);
       }
     });
+  }
+
+  get autoPaused() {
+    return isQueuePaused(shared(QUEUE_PAUSED_KEY));
   }
 
   readItems() {
@@ -308,7 +313,7 @@ export default class HwQueue extends View {
           : "Sends each prompt after its agent finishes its next turn. Click to pause.",
       )
       .on_click((_e, cx) => {
-        this.autoPaused = !this.autoPaused;
+        if (!checking()) setShared(QUEUE_PAUSED_KEY, !this.autoPaused);
         cx.notify();
       })
       .child(this.autoPaused ? "Paused" : "Auto-send");

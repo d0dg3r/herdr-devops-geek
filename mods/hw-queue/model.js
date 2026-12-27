@@ -1,6 +1,7 @@
 // Pure logic for hw-queue (no gpui-* or herdr imports).
 
 export const QUEUE_SHARED_KEY = "hw.queue";
+export const QUEUE_PAUSED_KEY = "hw.queue.paused";
 export const MAX_QUEUE_ITEMS = 50;
 export const MAX_PROMPT_LENGTH = 4000;
 export const AUTO_DISPATCH_INTERVAL_MS = 1500;
@@ -32,6 +33,13 @@ export function normalizeQueueItems(raw) {
     if (out.length >= MAX_QUEUE_ITEMS) break;
   }
   return out;
+}
+
+/**
+ * Reads the persisted auto-send pause from shared("hw.queue.paused"); anything but `true` is running.
+ */
+export function isQueuePaused(raw) {
+  return raw === true;
 }
 
 /**
