@@ -365,7 +365,19 @@ export default class HwQueue extends View {
           .w_full()
           .gap(SPACE.xs)
           .items_center()
-          .child(div().flex_1().min_w(0).child(Input.new(this.input).w_full()))
+          .child(
+            Input.new(this.input)
+              .flex_1()
+              .min_w(0)
+              .h(ROW.sm)
+              .px(SPACE.sm)
+              .rounded(RADIUS.md)
+              .border_1()
+              .border_color(colors.input)
+              .bg(colors.background)
+              .map(text("body"))
+              .text_color(colors.foreground),
+          )
           .child(
             this.iconButton("hw-queue-add", ICON_ADD, "Add to queue (Enter)", colors, (cx) => this.enqueueCurrentInput(cx), {
               accent: true,

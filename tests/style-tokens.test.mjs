@@ -94,6 +94,31 @@ function iconRefs(source) {
   }));
 }
 
+// Liest die Methodenkette hinter jedem Input.new(...), mit geschachtelten Klammern.
+function inputChains(source) {
+  const clean = stripComments(source);
+  const chains = [];
+  const skipParens = (i) => {
+    let depth = 0;
+    for (; i < clean.length; i++) {
+      if (clean[i] === "(") depth++;
+      else if (clean[i] === ")" && --depth === 0) return i + 1;
+    }
+    return i;
+  };
+  for (const match of clean.matchAll(/Input\.new\(/g)) {
+    let i = skipParens(match.index + "Input.new".length);
+    const start = i;
+    for (;;) {
+      const next = /^\s*\.\w+\(/.exec(clean.slice(i));
+      if (!next) break;
+      i = skipParens(i + next[0].length - 1);
+    }
+    chains.push(clean.slice(start, i));
+  }
+  return chains;
+}
+
 describe("style tokens", () => {
   it("keeps the scale on the agreed grid", () => {
     assert.deepEqual(
@@ -181,6 +206,21 @@ describe("style tokens", () => {
     assert.equal(glyphViolations("const items = [{ glyph: '★' }, { glyph: \"+\" }];").length, 2);
     assert.deepEqual(glyphViolations('div().child("Ctrl+C").child("a — b").child("└").child("⌘")'), []);
     assert.deepEqual(glyphViolations("div().child(`×${count}`).child(`→ ${label}`).child(`⚡${watts}W`)"), []);
+  });
+
+it("gives every Input a text step", () => {
+    for (const modDir of listHwModDirs()) {
+      for (const file of listJsFiles(modDir)) {
+        for (const chain of inputChains(fs.readFileSync(file, "utf8"))) {
+          assert.match(chain, /\.map\(text\(/, `${path.relative(REPO_ROOT, file)}: Input.new(...)${chain.slice(0, 60)} has no .map(text(step))`);
+        }
+      }
+    }
+  });
+
+  it("reads Input chains across lines", () => {
+    assert.deepEqual(inputChains("x.child(Input.new(this.a).w_full())"), [".w_full()"]);
+    assert.deepEqual(inputChains("Input.new(s)\n  .h(ROW.sm)\n  .map(text(\"body\")),"), ['\n  .h(ROW.sm)\n  .map(text("body"))']);
   });
 
   it("references only synced icons from the mod's own folder", () => {
