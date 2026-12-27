@@ -11,6 +11,7 @@
 
 - **Two-Zone Cockpit Sidebar (`hw-sidebar`)**
   - **`AKTIV` Zone**: Consolidated cards for repositories with running coding agents, showing branch, fork badge, live `PRs · N` / `Issues · N` / `Notif · N` pills, and rich agent metadata (model, effort, context %, age).
+  - **Inline Agent Questions**: When an agent waits for you (permission, question, sign-in), its last screen lines appear right under its row, with buttons for the offered choices, Esc, and a text field for a free answer — no need to open the agent.
   - **Stable Ordering, Pinning & Drag-and-Drop**: Zero jumping when switching spaces or when agent states change. Toggle between `Manuell`, `A–Z`, and `Status`; pin favorites to the top; drag cards with clear drop bars; or jump directly to top/bottom via context menu.
   - **Recursive Auto-Discovery Tree**: Pick a local folder via the native OS picker or browse remote machines interactively (`..`, `~`, clickable subdirectories) — ignores symlinks and build dirs (`node_modules`, `target`, `dist`, `.venv`, etc.).
   - **Host Telemetry & Idle Cleanup**: Compact CPU / GPU / RAM / DSK telemetry bar per connected host and one-click closing of spaces without running agents.

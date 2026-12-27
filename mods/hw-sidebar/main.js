@@ -125,6 +125,17 @@ import {
   toggleMachineFold,
 } from "./model.js";
 import {
+  QUESTION_RETRY_MS,
+  QUESTION_WAKE_MS,
+  buildKeysArgs,
+  buildReadArgs,
+  buildSendArgs,
+  parseQuestionScreen,
+  parseReadOutput,
+  questionKey,
+  questionKindLabel,
+} from "./question.js";
+import {
   TELEMETRY_POLL_MS,
   TELEMETRY_TIMEOUT_MS,
   buildMachineTelemetryCommand,
@@ -134,6 +145,7 @@ import {
 import { DOT, FONT, HIT, ICON, RADIUS, ROW, SPACE, text } from "./style.js";
 
 const RAIL_CELL = ROW.lg;
+const ANSWER_INPUTS = 4;
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 const FOLDERS_KEY = "space.folders";
 const FORGE_OPEN_KEY = "hw.forge.open";
@@ -328,6 +340,18 @@ export default class HwSidebar extends View {
     this.attemptedRoots = new Set();
     this.machineTelemetry = {};
     this.pendingTelemetry = new Set();
+    this.questions = {};
+    this.answerInputs = {};
+    this.freeAnswerInputs = !this.menu && (this.part === "spaces" || this.part === "agents")
+      ? Array.from({ length: ANSWER_INPUTS }, () => {
+          const input = InputState.new({ placeholder: "Type an answer…" });
+          input.on("submit", (_e, submitCx) => {
+            const owner = Object.keys(this.answerInputs).find((address) => this.answerInputs[address] === input);
+            if (owner) this.sendTypedAnswer(owner, submitCx);
+          });
+          return input;
+        })
+      : [];
     this.scroll = ScrollHandle.new();
     this.menuAt = 0;
     this.lastQueueEnabled = null;
@@ -449,6 +473,11 @@ export default class HwSidebar extends View {
 
   close() {
     this.alive = false;
+    for (const input of [...Object.values(this.answerInputs ?? {}), ...(this.freeAnswerInputs ?? [])]) {
+      input?.release?.();
+    }
+    this.answerInputs = {};
+    this.freeAnswerInputs = [];
   }
 
   listenCommands(cx) {
@@ -768,6 +797,235 @@ export default class HwSidebar extends View {
       .child(toggle);
   }
 
+  syncQuestions(allAgents, allTerminals, cx) {
+    const blocked = new Map(
+      (Array.isArray(allAgents) ? allAgents : []).filter((a) => a.status === "blocked").map((a) => [a.address, a]),
+    );
+    for (const address of Object.keys(this.questions)) {
+      if (blocked.has(address)) continue;
+      delete this.questions[address];
+    }
+    for (const address of Object.keys(this.answerInputs)) {
+      if (blocked.has(address)) continue;
+      this.freeAnswerInputs.push(this.answerInputs[address]);
+      delete this.answerInputs[address];
+    }
+    const reports = new Map((Array.isArray(allTerminals) ? allTerminals : []).map((term) => [term.address, term.report]));
+    for (const agent of blocked.values()) {
+      const key = questionKey(agent);
+      const kind = reports.get(agent.address)?.kind ?? null;
+      const entry = this.questions[agent.address];
+      if (entry?.key === key) {
+        entry.kind = kind;
+        continue;
+      }
+      this.questions[agent.address] = { key, kind, loading: true, lines: [], options: [], error: null, busy: false };
+      if (!checking()) this.readQuestion(agent.address, key, cx, { retry: true });
+    }
+  }
+
+  readQuestion(address, key, cx, { retry = false } = {}) {
+    if (checking() || !this.alive) return;
+    cx.spawn(async (innerCx) => {
+      let parsed = null;
+      let error = null;
+      try {
+        const res = await this.hostCall(buildReadArgs(address), innerCx);
+        if (res.code === 0) parsed = parseQuestionScreen(parseReadOutput(res.stdout));
+        else error = res.stderr?.trim() || "Couldn't read the agent's screen.";
+      } catch {
+        error = "Couldn't read the agent's screen.";
+      }
+      const entry = this.questions[address];
+      if (!this.alive || entry?.key !== key) return;
+      this.claimAnswerInput(address, innerCx);
+      entry.loading = false;
+      entry.error = error;
+      if (parsed) {
+        entry.lines = parsed.lines;
+        entry.options = parsed.options;
+      }
+      innerCx.notify();
+      // A dialog can still be drawing when the agent reports blocked; look once more.
+      if (retry && parsed && parsed.options.length === 0) {
+        innerCx.timer.after(QUESTION_RETRY_MS, (timerCx) => {
+          if (this.alive && this.questions[address]?.key === key) this.readQuestion(address, key, timerCx);
+        });
+      }
+    });
+  }
+
+  answerQuestion(address, args, cx, onSent = null) {
+    const entry = this.questions[address];
+    if (checking() || !this.alive || !entry || entry.busy) return;
+    entry.busy = true;
+    entry.error = null;
+    cx.notify();
+    cx.spawn(async (innerCx) => {
+      let error = null;
+      try {
+        const res = await this.hostCall(args, innerCx);
+        if (res.code !== 0) error = res.stderr?.trim() || `hc ${args[0]} failed (exit ${res.code})`;
+      } catch {
+        error = `hc ${args[0]} failed`;
+      }
+      const current = this.questions[address];
+      if (!this.alive || current !== entry) return;
+      entry.busy = false;
+      entry.error = error;
+      if (!error) {
+        onSent?.(innerCx);
+        this.readQuestion(address, entry.key, innerCx);
+      }
+      innerCx.notify();
+    });
+  }
+
+  // A host reply is only handled when this copy next renders, which an idle window may not do for
+  // seconds; notifying keeps it rendering until the reply is in.
+  async hostCall(args, cx) {
+    const wake = cx.timer.every(QUESTION_WAKE_MS, (timerCx) => timerCx.notify());
+    try {
+      return await hc(args);
+    } finally {
+      wake.cancel();
+    }
+  }
+
+  // InputState can only be made in init() or an event handler, so blocked agents share a fixed set;
+  // beyond it an agent gets buttons only.
+  claimAnswerInput(address, cx) {
+    if (this.answerInputs[address] || this.freeAnswerInputs.length === 0) return;
+    const input = this.freeAnswerInputs.pop();
+    input.set_value("", cx);
+    this.answerInputs[address] = input;
+  }
+
+  sendTypedAnswer(address, cx) {
+    const input = this.answerInputs[address];
+    const answer = String(input?.value() ?? "").trim();
+    if (!answer) return;
+    this.answerQuestion(address, buildSendArgs(address, answer), cx, (sentCx) => input.set_value("", sentCx));
+  }
+
+  renderQuestionBox(t, agent, indent) {
+    const address = agent.address;
+    const entry = this.questions[address];
+    if (!entry) return null;
+    const input = this.answerInputs[address] ?? null;
+    const pressKey = (key) => (_e, cx) => {
+      cx.stop_propagation();
+      this.answerQuestion(address, buildKeysArgs(address, key), cx);
+    };
+    const smallButton = (id, tooltip, onClick) =>
+      h_flex()
+        .id(id)
+        .h(ROW.sm)
+        .min_w(ROW.sm)
+        .px(SPACE.sm)
+        .gap(SPACE.xs)
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .rounded(RADIUS.sm)
+        .border_1()
+        .border_color(t.border)
+        .bg(t.surface)
+        .map(text("meta"))
+        .text_color(entry.busy ? t.dim : t.foreground)
+        .tooltip(tooltip)
+        .when(!entry.busy, (el) => el.cursor_pointer().hover((s) => s.bg(t.hover)).on_click(onClick));
+
+    const optionButtons = entry.options.map((option, index) =>
+      smallButton(`hw-question-opt-${address}-${index}`, `Press ${option.key}`, pressKey(option.key))
+        .flex_initial()
+        .max_w_full()
+        .justify_start()
+        .when(option.number !== null, (el) => el.child(div().flex_none().text_color(t.muted).child(String(option.number))))
+        .child(div().min_w(0).truncate().child(option.label)),
+    );
+
+    const body = entry.loading
+      ? [div().map(text("meta")).text_color(t.muted).child("Reading the agent's screen…")]
+      : entry.lines.length > 0
+        ? entry.lines.map((line, index) =>
+            div().id(`hw-question-line-${address}-${index}`).map(text("meta")).text_color(t.foreground).child(line),
+          )
+        : [div().map(text("meta")).text_color(t.muted).child("Open the agent to see what it asks.")];
+
+    return v_flex()
+      .id(`hw-question-${address}`)
+      .flex_none()
+      .ml(indent)
+      .mb(SPACE.xs)
+      .p(SPACE.sm)
+      .gap(SPACE.sm)
+      .rounded(RADIUS.md)
+      .border_1()
+      .border_color(alphaHex(t.blocked, "66"))
+      .bg(alphaHex(t.blocked, "14"))
+      .child(
+        h_flex()
+          .items_center()
+          .gap(SPACE.xs)
+          .child(div().flex_1().map(text("caption")).font_medium().text_color(t.blocked).child(questionKindLabel(entry.kind)))
+          .child(
+            div()
+              .id(`hw-question-open-${address}`)
+              .map(text("caption"))
+              .text_color(t.muted)
+              .cursor_pointer()
+              .hover((s) => s.text_color(t.foreground))
+              .tooltip("Show the agent")
+              .on_click((_e, cx) => {
+                cx.stop_propagation();
+                if (!checking()) run("agent.focus", { terminal: address });
+              })
+              .child("Open"),
+          ),
+      )
+      .child(v_flex().gap(SPACE.xxs).children(body))
+      .when(optionButtons.length > 0, (el) => el.child(h_flex().flex_wrap().gap(SPACE.xs).children(optionButtons)))
+      .child(
+        h_flex()
+          .gap(SPACE.xs)
+          .items_center()
+          .when(Boolean(input), (el) =>
+            el
+              .child(
+                div()
+                  .flex_1()
+                  .min_w(0)
+                  .child(
+                    Input.new(input)
+                      .w_full()
+                      .h(ROW.sm)
+                      .px(SPACE.sm)
+                      .rounded(RADIUS.sm)
+                      .border_1()
+                      .border_color(t.input)
+                      .bg(t.background)
+                      .map(text("meta"))
+                      .text_color(t.foreground),
+                  ),
+              )
+              .child(
+                smallButton(`hw-question-send-${address}`, "Send the answer (Enter)", (_e, cx) => {
+                  cx.stop_propagation();
+                  this.sendTypedAnswer(address, cx);
+                })
+                  .px(0)
+                  .child(svg("mods/hw-sidebar/icons/send-horizontal.svg").size(ICON.sm).flex_none()),
+              ),
+          )
+          .when(!input, (el) => el.child(div().flex_1()))
+          .child(smallButton(`hw-question-esc-${address}`, "Press Esc", pressKey("esc")).child("Esc")),
+      )
+      .when(Boolean(entry.error), (el) =>
+        el.child(div().map(text("caption")).text_color(t.blocked).child(entry.error)),
+      );
+  }
+
   renderHelperRow(t, parentAddress, helper, compact) {
     const term = helper.terminal;
     const pic = appIcon(term.program, ICON.sm, t);
@@ -966,12 +1224,13 @@ export default class HwSidebar extends View {
       "dim",
     );
     const helperColor = helperUrgency === "blocked" ? t.blocked : helperUrgency === "working" ? t.working : t.dim;
+    const rowIndent = indent !== null ? indent : nestedUnderSpace ? indentAt(1) : machineColor ? SPACE.lg : indentAt(0);
 
     const row = h_flex()
       .id(`hw-agent-${nestedUnderSpace ? "space-" : ""}${agent.address}`)
       .relative()
       .h(nestedUnderSpace ? ROW.md : ROW.lg)
-      .pl(indent !== null ? indent : nestedUnderSpace ? indentAt(1) : machineColor ? SPACE.lg : indentAt(0))
+      .pl(rowIndent)
       .pr(SPACE.md)
       .gap(SPACE.sm)
       .rounded(RADIUS.md)
@@ -1065,8 +1324,9 @@ export default class HwSidebar extends View {
     const helperRows = folded
       ? []
       : helpers.map((helper) => this.renderHelperRow(t, agent.address, helper, nestedUnderSpace || compact));
+    const question = agent.status === "blocked" ? this.renderQuestionBox(t, agent, rowIndent) : null;
 
-    return [row, ...helperRows];
+    return [row, ...(question ? [question] : []), ...helperRows];
   }
 
   renderSpaceRow(t, space, mark, narrow, spaceAgents, now, { insideFolder = false, indent = null, machineColor = null, mergedCount = 1, monochromeTree = false, hasActiveAgents = false } = {}) {
@@ -2454,8 +2714,9 @@ export default class HwSidebar extends View {
             .border_color(t.border)
             .gap(SPACE.xs)
             .children(
-              cardAgents.map((agentEntry) => {
+              cardAgents.flatMap((agentEntry) => {
                 const { agent, meta } = agentEntry;
+                const question = agent.status === "blocked" ? this.renderQuestionBox(t, agent, 0) : null;
                 const pic = appIcon(agent.program, ICON.md, t);
                 const title = agentTitle(agent);
                 const titleColor =
@@ -2471,7 +2732,7 @@ export default class HwSidebar extends View {
                 const showAgentMachine =
                   Array.isArray(entry.machinePills) && entry.machinePills.length > 1;
                 const agentMColor = showAgentMachine ? agentEntry.machineColor : null;
-                return v_flex()
+                const row = v_flex()
                   .id(`hw-aktiv-agent-${agent.address}`)
                   .relative()
                   .py(SPACE.xxs)
@@ -2570,6 +2831,7 @@ export default class HwSidebar extends View {
                             el.child(div().flex_none().text_color(t.muted).child(`· ${meta.age}`)),
                           ),
                   );
+                return question ? [row, question] : [row];
               }),
             ),
         );
@@ -3906,6 +4168,7 @@ export default class HwSidebar extends View {
     const mode = opts.agents === "list" ? "list" : "spaces";
     if (this.part === mode) {
       this.trackAgents(allAgents, now);
+      this.syncQuestions(allAgents, allTerminals, cx);
       const sidebarView = shared(SIDEBAR_VIEW_KEY) === "repos" ? "repos" : "machines";
       const agentOrder =
         mode === "spaces" && sidebarView === "repos"
