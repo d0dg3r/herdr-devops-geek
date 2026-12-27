@@ -13,6 +13,6 @@
     "alt-shift-y": "hw-quota.toggle",
     "alt-shift-r": "hw-sessions.open",
     "ctrl-shift-j": "hw-status.next-attention",
-    "alt-shift-q": "hw-queue.toggle"
+    "alt-shift-q": "hw-queue.compose"
   }
 }

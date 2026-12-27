@@ -3,11 +3,13 @@ import { Input, InputState, ScrollHandle, h_flex, v_flex } from "gpui-base";
 import {
   agents,
   checking,
+  closeOverlay,
   focused,
   hc,
   nextCommand,
+  openOverlay,
   placement,
-  run,
+  props,
   setShared,
   shared,
   theme,
@@ -15,6 +17,7 @@ import {
 } from "herdr";
 import {
   AUTO_DISPATCH_INTERVAL_MS,
+  MAX_QUEUE_ITEMS,
   QUEUE_SHARED_KEY,
   buildHcSendArgs,
   clearQueue,
@@ -57,14 +60,19 @@ function statusColor(status, colors) {
 
 export default class HwQueue extends View {
   init(_props, cx) {
+    const opts = props() ?? {};
     this.alive = true;
+    this.compose = opts.compose === true;
+    if (this.compose) {
+      this.initCompose(opts, cx);
+      return;
+    }
+
     this.inflight = new Set();
     this.busySeen = new Set();
     this.sendingId = null;
     this.autoPaused = false;
     this.lastError = null;
-    this.input = InputState.new({ placeholder: "Queue a prompt for the agent…" });
-    this.input.on("submit", (_e, submitCx) => this.enqueueCurrentInput(submitCx));
     this.scroll = ScrollHandle.new();
 
     if (checking()) return;
@@ -74,6 +82,30 @@ export default class HwQueue extends View {
       if (!this.alive || checking() || window()?.visible === false) return;
       this.tryAutoDispatch(timerCx);
     });
+  }
+
+  // The drawer is only open while hovered, so typing happens in a dialog instead.
+  initCompose(opts, cx) {
+    this.target = opts.target ?? null;
+    this.composeError = null;
+    this.focus = cx.focus_handle();
+    this.inputFocused = true;
+    this.input = InputState.new({ placeholder: "Prompt for the agent…" });
+    this.input.on("submit", (_e, submitCx) => this.submitCompose(submitCx));
+    this.input.on("focus", (_e, focusCx) => {
+      this.inputFocused = true;
+      focusCx.notify();
+    });
+    this.input.on("blur", (_e, blurCx) => {
+      this.inputFocused = false;
+      blurCx.notify();
+    });
+    this.input.focus();
+    if (!checking()) {
+      cx.timer.after(150, () => {
+        if (this.alive) this.input?.focus();
+      });
+    }
   }
 
   close() {
@@ -86,9 +118,8 @@ export default class HwQueue extends View {
       for (;;) {
         const cmd = await nextCommand();
         if (!this.alive) break;
-        if (!cmd || cmd.name !== "toggle") continue;
-        run("layout.toggle", { id: "queue" });
-        innerCx.notify();
+        if (cmd !== "compose") continue;
+        this.openCompose(innerCx);
       }
     });
   }
@@ -102,29 +133,50 @@ export default class HwQueue extends View {
     setShared(QUEUE_SHARED_KEY, nextItems);
   }
 
-  enqueueCurrentInput(cx) {
-    const rawText = this.input.value(cx);
-    const target = resolveTargetTerminal({
-      focusedPane: focused(),
-      agentsList: agents(),
-    });
+  openCompose(cx) {
+    if (checking()) return;
+    const target = resolveTargetTerminal({ focusedPane: focused(), agentsList: agents() });
     if (!target) {
       this.lastError = "No active terminal found.";
       cx.notify();
       return;
     }
+    this.lastError = null;
+    openOverlay({
+      mod: "hw-queue",
+      kind: "dialog",
+      width: 440,
+      height: 192,
+      props: {
+        compose: true,
+        target: {
+          terminal: target.terminal,
+          spaceName: target.spaceName,
+          tabName: target.tabName,
+          label: target.label,
+        },
+      },
+    });
+    cx.notify();
+  }
+
+  submitCompose(cx) {
+    const rawText = this.input.value();
+    if (!rawText.trim()) return;
     const result = enqueuePrompt(this.readItems(), {
-      terminal: target.terminal,
-      spaceName: target.spaceName,
-      tabName: target.tabName,
+      terminal: this.target?.terminal,
+      spaceName: this.target?.spaceName,
+      tabName: this.target?.tabName,
       text: rawText,
       autoSend: true,
     });
-    if (!result) return;
-    this.lastError = null;
+    if (!result) {
+      this.composeError = this.target ? `The queue is full (${MAX_QUEUE_ITEMS} prompts).` : "No target terminal.";
+      cx?.notify();
+      return;
+    }
     this.writeItems(result.items);
-    this.input.set_value("", cx);
-    cx.notify();
+    if (!checking()) closeOverlay(props()?.overlay);
   }
 
   async sendItem(item, cx) {
@@ -371,20 +423,29 @@ export default class HwQueue extends View {
           .gap(SPACE.xs)
           .items_center()
           .child(
-            Input.new(this.input)
+            div()
+              .id("hw-queue-compose")
               .flex_1()
               .min_w(0)
               .h(ROW.sm)
               .px(SPACE.sm)
+              .flex()
+              .items_center()
               .rounded(RADIUS.md)
               .border_1()
               .border_color(colors.input)
               .bg(colors.background)
               .map(text("body"))
-              .text_color(colors.foreground),
+              .text_color(colors.muted)
+              .cursor_pointer()
+              .hover((s) => s.border_color(colors.accent).text_color(colors.foreground))
+              .tooltip("Write a prompt (Alt+Shift+Q)")
+              .on_mouse_down("left", (_e, downCx) => downCx.stop_propagation())
+              .on_click((_e, clickCx) => this.openCompose(clickCx))
+              .child(div().truncate().child("Queue a prompt for the agent…")),
           )
           .child(
-            this.iconButton("hw-queue-add", ICON_ADD, "Add to queue (Enter)", colors, (cx) => this.enqueueCurrentInput(cx), {
+            this.iconButton("hw-queue-add", ICON_ADD, "Write a prompt (Alt+Shift+Q)", colors, (cx) => this.openCompose(cx), {
               accent: true,
               active: true,
             }),
@@ -424,8 +485,86 @@ export default class HwQueue extends View {
       );
   }
 
+  renderCompose(colors) {
+    const overlay = props()?.overlay;
+    const cancel = () => {
+      if (!checking()) closeOverlay(overlay);
+    };
+    const btn = (id, label, primary, action) =>
+      h_flex()
+        .id(id)
+        .h(ROW.lg)
+        .px(SPACE.xl)
+        .items_center()
+        .rounded(RADIUS.lg)
+        .border_1()
+        .border_color(primary ? colors.solid : colors.input)
+        .bg(primary ? colors.solid : colors.raised)
+        .text_color(primary ? colors.solid_foreground : colors.foreground)
+        .map(text("body"))
+        .font_medium()
+        .cursor_pointer()
+        .hover((s) => s.opacity(0.88))
+        .on_click((_e, cx) => action(cx))
+        .child(label);
+
+    return v_flex()
+      .id("hw-queue-compose-dialog")
+      .track_focus(this.focus)
+      .w_full()
+      .min_h(0)
+      .p(SPACE.xl)
+      .bg(colors.popover)
+      .text_color(colors.foreground)
+      .on_key_down((e, cx) => {
+        if (e.key === "escape") {
+          cancel();
+          cx.stop_propagation();
+        }
+      })
+      .child(
+        h_flex()
+          .items_center()
+          .gap(SPACE.md)
+          .child(div().flex_1().map(text("heading")).font_semibold().child("Queue a prompt"))
+          .child(div().map(text("caption")).text_color(colors.muted).child("Esc")),
+      )
+      .child(
+        div()
+          .pt(SPACE.xs)
+          .pb(SPACE.md)
+          .map(text("meta"))
+          .truncate()
+          .text_color(this.composeError ? colors.error ?? colors.accent : colors.muted)
+          .child(
+            this.composeError ??
+              `→ ${this.target?.label ?? "no target"} · sent after the agent's next turn`,
+          ),
+      )
+      .child(
+        Input.new(this.input)
+          .h(ROW.xl)
+          .px(SPACE.lg)
+          .rounded(RADIUS.lg)
+          .border_1()
+          .border_color(this.inputFocused ? colors.accent : colors.input)
+          .bg(colors.background)
+          .map(text("body"))
+          .text_color(colors.foreground),
+      )
+      .child(
+        h_flex()
+          .pt(SPACE.xl)
+          .gap(SPACE.md)
+          .justify_end()
+          .child(btn("hw-queue-compose-cancel", "Cancel", false, cancel))
+          .child(btn("hw-queue-compose-add", "Add to queue", true, (cx) => this.submitCompose(cx))),
+      );
+  }
+
   render() {
     const colors = theme();
+    if (this.compose) return this.renderCompose(colors);
     const pos = placement() ?? { edge: "right", vertical: true };
     const items = this.readItems();
     const agentList = agents();

@@ -133,8 +133,8 @@ describe("keys/devops-geek.json contract", () => {
       "missing hw-status.next-attention binding",
     );
     assert.ok(
-      actions.includes("hw-queue.toggle"),
-      "missing hw-queue.toggle binding",
+      actions.includes("hw-queue.compose"),
+      "missing hw-queue.compose binding",
     );
     assert.ok(
       actions.includes("hw-sidebar.toggle"),

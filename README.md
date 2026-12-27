@@ -98,7 +98,7 @@ Defined in [`keys/devops-geek.json`](keys/devops-geek.json) under `layout:devops
 | `Alt+Shift+Y` | Toggle Agent Quotas overlay (`hw-quota`) |
 | `Alt+Shift+R` | Open Session Resume overlay (`hw-sessions`) |
 | `Ctrl+Shift+J` | Cycle to next agent needing attention |
-| `Alt+Shift+Q` | Toggle prompt queue drawer (`hw-queue`) |
+| `Alt+Shift+Q` | Write a prompt for the prompt queue (`hw-queue` dialog) |
 | `Ctrl+Shift+F1` .. `F5` | Switch right panel (`files`, `changes`, `search`, `viewer`, `forge`) |
 
 ## Architecture
