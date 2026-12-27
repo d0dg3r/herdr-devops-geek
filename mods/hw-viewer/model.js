@@ -5,9 +5,9 @@ export const VIEWER_OPEN_KEY = "hw.viewer.open";
 export const VIEWER_LINK_MODE_KEY = "hw.viewer.linkMode";
 export const LINK_MODES = ["ask", "internal", "external"];
 export const LINK_MODE_LABELS = {
-  ask: "Links: Fragen",
-  internal: "Links: Intern",
-  external: "Links: Extern",
+  ask: "Links: Ask",
+  internal: "Links: Internal",
+  external: "Links: External",
 };
 
 export function parseLinkMode(raw) {

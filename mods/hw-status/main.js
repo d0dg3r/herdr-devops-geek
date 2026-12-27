@@ -90,7 +90,7 @@ export default class StatusBar extends View {
     if (target) run("agent.focus", { terminal: target });
   }
 
-  renderBadge(id, count, color, label, t) {
+  renderBadge(id, count, color, label) {
     return h_flex()
       .id(id)
       .h(ROW.xs)
@@ -99,11 +99,11 @@ export default class StatusBar extends View {
       .flex_none()
       .items_center()
       .rounded(RADIUS.sm)
-      .bg(count > 0 ? alphaHex(color, "26") : t.chrome)
-      .text_color(count > 0 ? color : t.dim)
+      .bg(alphaHex(color, "26"))
+      .text_color(color)
       .map(text("caption"))
       .font_medium()
-      .child(div().size(DOT.sm).rounded_full().flex_none().bg(count > 0 ? color : t.dim))
+      .child(div().size(DOT.sm).rounded_full().flex_none().bg(color))
       .child(div().child(`${count} ${label}`));
   }
 
@@ -166,6 +166,9 @@ export default class StatusBar extends View {
       attention.total > 0
         ? "Focus next waiting agent (blocked before done)"
         : "No agents waiting for attention";
+    const hasAttention = attention.total + attention.working > 0;
+    // An open panel brings its own switcher bar; repeating it here duplicates the control.
+    const showPanelToggles = activePanel === null && panelItems.length > 0;
 
     return h_flex()
       .id("hw-status")
@@ -243,7 +246,7 @@ export default class StatusBar extends View {
             .text_color(t.working)
             .map(text("caption"))
             .font_medium()
-            .tooltip("Frühere Agent-Sessions wiederaufnehmen")
+            .tooltip("Restore earlier agent sessions")
             .on_mouse_down("left", stop)
             .on_click(() => run("hw-sessions.open"))
             .child(`Restore ${restorableCount}`),
@@ -271,8 +274,8 @@ export default class StatusBar extends View {
             .text_color(qColor)
             .map(text("caption"))
             .font_medium()
-            .font_family(FONT.mono)
-            .tooltip("Agent Quotas & Budgets öffnen")
+            .when(!quotaChip.placeholder, (chip) => chip.font_family(FONT.mono))
+            .tooltip("Open agent quotas & budgets")
             .on_mouse_down("left", stop)
             .on_click(() => run("hw-quota.toggle"))
             .child(quotaChip.text),
@@ -293,41 +296,54 @@ export default class StatusBar extends View {
             .text_color(t.accent)
             .map(text("caption"))
             .font_medium()
-            .tooltip("Ungelesene Forge-Benachrichtigungen öffnen")
+            .tooltip("Open unread Forge notifications")
             .on_mouse_down("left", stop)
             .on_click(() => run("hw-forge.open-inbox"))
             .child(svg("mods/workspace-chrome/git-compare.svg").size(ICON.sm).flex_none())
             .child(div().child(String(forgeUnread))),
         ),
       )
-      .child(
-        h_flex()
-          .id("status-attention")
-          .h(ROW.sm)
-          .px(SPACE.xs)
-          .gap(SPACE.xs)
-          .flex_none()
-          .items_center()
-          .rounded(RADIUS.md)
-          .cursor_pointer()
-          .accessibility_label(attentionTip)
-          .tooltip(attentionTip)
-          .hover((s) => s.bg(t.hover))
-          .on_mouse_down("left", stop)
-          .on_click(() => this.focusNextAttention())
-          .child(this.renderBadge("status-blocked", attention.blocked, t.blocked, "blocked", t))
-          .child(this.renderBadge("status-done", attention.done, t.done, "done", t))
-          .child(this.renderBadge("status-working", attention.working, t.working, "working", t)),
+      .when(hasAttention, (el) =>
+        el.child(
+          h_flex()
+            .id("status-attention")
+            .h(ROW.sm)
+            .px(SPACE.xs)
+            .gap(SPACE.xs)
+            .flex_none()
+            .items_center()
+            .rounded(RADIUS.md)
+            .cursor_pointer()
+            .accessibility_label(attentionTip)
+            .tooltip(attentionTip)
+            .hover((s) => s.bg(t.hover))
+            .on_mouse_down("left", stop)
+            .on_click(() => this.focusNextAttention())
+            .when(attention.blocked > 0, (group) =>
+              group.child(
+                this.renderBadge("status-blocked", attention.blocked, t.blocked, "blocked"),
+              ),
+            )
+            .when(attention.done > 0, (group) =>
+              group.child(this.renderBadge("status-done", attention.done, t.done, "done")),
+            )
+            .when(attention.working > 0, (group) =>
+              group.child(
+                this.renderBadge("status-working", attention.working, t.working, "working"),
+              ),
+            ),
+        ),
       )
-      .child(div().w(1).h(ICON.sm).flex_none().bg(t.border))
-      // Right: synchronized panel toggles
-      .child(
-        h_flex()
-          .id("status-panels")
-          .gap(SPACE.xxs)
-          .flex_none()
-          .items_center()
-          .children(panelItems.map(panelToggle)),
+      // Right: panel toggles, only while the side panel is closed
+      .when(showPanelToggles, (el) =>
+        el.child(div().w(1).h(ICON.sm).flex_none().bg(t.border)).child(
+          h_flex()
+            .id("status-panels")
+            .gap(SPACE.xxs)
+            .flex_none()
+            .items_center()
+            .children(panelItems.map(panelToggle)),
+        ),
       );
   }
 }

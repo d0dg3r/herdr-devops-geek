@@ -60,7 +60,7 @@ export default class HwFiles extends View {
 
     this.filterInput = InputState.new({
       value: "",
-      placeholder: "Dateien filtern…",
+      placeholder: "Filter files…",
     });
     this.filterInput.on("change", (_e, innerCx) => {
       this.filterText = this.filterInput.value();
@@ -156,7 +156,7 @@ export default class HwFiles extends View {
         this.loading = false;
         if (res.code !== 0) {
           if (!cached) this.entries = [];
-          this.error = "Ordner konnte nicht geladen werden.";
+          this.error = "Could not load folder.";
         } else {
           const parsed = parseListDirOutput(res.stdout);
           this.entries = parsed.entries;
@@ -179,7 +179,7 @@ export default class HwFiles extends View {
         if (!this.alive || gen !== this.loadGen) return;
         this.loading = false;
         if (!cached) this.entries = [];
-        this.error = "Verbindung zur Maschine fehlgeschlagen.";
+        this.error = "Could not connect to the machine.";
         innerCx.notify();
       }
     });
@@ -260,7 +260,7 @@ export default class HwFiles extends View {
                 .cursor_pointer()
                 .text_color(t.muted)
                 .hover((s) => s.bg(t.hover).text_color(t.foreground))
-                .tooltip("Übergeordneter Ordner")
+                .tooltip("Parent folder")
                 .on_mouse_down("left", stop)
                 .on_click((_e, evCx) => this.loadDir(parent, this.currentMachine, evCx))
                 .child(svg("mods/workspace-chrome/chevron-left.svg").size(ICON.md)),
@@ -273,7 +273,7 @@ export default class HwFiles extends View {
               .truncate()
               .map(text("meta"))
               .text_color(t.muted)
-              .child(this.currentDir || "Kein Ordner"),
+              .child(this.currentDir || "No folder"),
           )
           .when(Boolean(this.currentMachine), (el) =>
             el.child(
@@ -299,7 +299,7 @@ export default class HwFiles extends View {
               .text_size(ICON.md)
               .text_color(t.muted)
               .hover((s) => s.bg(t.hover).text_color(t.foreground))
-              .tooltip("Aktualisieren")
+              .tooltip("Refresh")
               .on_mouse_down("left", stop)
               .on_click((_e, evCx) => {
                 if (this.currentDir) {
@@ -331,7 +331,7 @@ export default class HwFiles extends View {
         el.child(div().px(SPACE.lg).py(SPACE.sm).map(text("meta")).text_color(t.blocked).child(this.error)),
       )
       .when(this.loading && visible.length === 0, (el) =>
-        el.child(div().px(SPACE.lg).py(SPACE.sm).map(text("meta")).text_color(t.dim).child("Lade…")),
+        el.child(div().px(SPACE.lg).py(SPACE.sm).map(text("meta")).text_color(t.dim).child("Loading…")),
       )
       // Entries list
       .child(
@@ -360,7 +360,7 @@ export default class HwFiles extends View {
                 .tooltip(
                   entry.kind === "dir"
                     ? entry.path
-                    : `${entry.path} · Klick: Vorschau · Doppelklick: Anheften`,
+                    : `${entry.path} · Click: preview · Double-click: pin`,
                 )
                 .on_mouse_down("left", stop)
                 .on_click((_e, evCx) => this.openEntry(entry, evCx))
@@ -393,7 +393,7 @@ export default class HwFiles extends View {
                 .py(SPACE.xs)
                 .map(text("meta"))
                 .text_color(t.muted)
-                .child("Liste bei 500 Einträgen begrenzt."),
+                .child("List capped at 500 entries."),
             ),
           ),
       );

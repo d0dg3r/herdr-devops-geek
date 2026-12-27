@@ -178,7 +178,7 @@ export function cursorIndividualUnreported() {
     usedPercent: null,
     remainingUsd: null,
     estimated: false,
-    note: "Kein offizieller Individual-Quota-Endpunkt (Cookie-Scraping deaktiviert).",
+    note: "No official per-user quota endpoint (cookie scraping disabled).",
   };
 }
 

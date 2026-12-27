@@ -365,7 +365,7 @@ export function assignSpaceColors(spacesList, existingColors = {}, { homeDir = n
 
 export const AKTIV_ORDER_KEY = "hw.sidebar.aktivOrder";
 export const AKTIV_SORT_MODES = ["manual", "name", "status"];
-export const AKTIV_SORT_LABELS = { manual: "Manuell", name: "A–Z", status: "Status" };
+export const AKTIV_SORT_LABELS = { manual: "Manual", name: "A–Z", status: "Status" };
 
 function dedupeIds(list) {
   const seen = new Set();
@@ -898,6 +898,53 @@ export function formatAge(ms) {
   if (minutes < 60) return `${minutes}m`;
   const hours = Math.floor(minutes / 60);
   return hours < 24 ? `${hours}h` : `${Math.floor(hours / 24)}d`;
+}
+
+/**
+ * The tab's name when someone named it; null for an unnamed tab, whose name is just its position.
+ */
+export function namedTabLabel(agent) {
+  const name = typeof agent?.tab_name === "string" ? agent.tab_name.trim() : "";
+  if (!name || name === String(agent?.tab_index)) return null;
+  return name;
+}
+
+/**
+ * Title for an agent row: a given pane or tab name, else the agent program ("Grok"), never a bare tab number.
+ */
+export function agentTitle(agent) {
+  return (
+    agent?.pane_name ||
+    namedTabLabel(agent) ||
+    agent?.program?.name ||
+    agent?.title ||
+    agent?.address ||
+    ""
+  );
+}
+
+/**
+ * Shortens long names in the middle so start and end stay readable ("herdr-dev…-polish").
+ */
+export function middleTruncate(value, max) {
+  const str = typeof value === "string" ? value : String(value ?? "");
+  const chars = Array.from(str);
+  if (!Number.isFinite(max) || max < 5 || chars.length <= max) return str;
+  const keep = max - 1;
+  const head = Math.ceil(keep / 2);
+  const tail = keep - head;
+  return `${chars.slice(0, head).join("")}…${chars.slice(chars.length - tail).join("")}`;
+}
+
+/** Rough body-text glyph width in px (13px UI font); a budget, not a measurement. */
+const BODY_CHAR_PX = 7.2;
+
+/**
+ * How many body-text characters fit into `px`; gpui's own `truncate()` still clips what is left.
+ */
+export function nameCharBudget(px) {
+  if (!Number.isFinite(px) || px <= 0) return 0;
+  return Math.max(8, Math.floor(px / BODY_CHAR_PX));
 }
 
 export function formatShortcut(keys, mac) {

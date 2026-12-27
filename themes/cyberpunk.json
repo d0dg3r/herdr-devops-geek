@@ -18,8 +18,8 @@
     "selected": "#2e1f52",
     "border": "#2f2558",
     "input": "#4a3a80",
-    "muted": "#9a92c4",
-    "dim": "#6b5f99",
+    "muted": "#b0a9da",
+    "dim": "#7d72ad",
     "accent": "#00f0ff",
     "accent_foreground": "#07060f",
     "solid": "#fcee0a",
@@ -27,7 +27,7 @@
     "working": "#00f0ff",
     "blocked": "#fcee0a",
     "done": "#05ffa1",
-    "idle": "#6b5f99",
-    "unknown": "#9a92c4"
+    "idle": "#7d72ad",
+    "unknown": "#b0a9da"
   }
 }

@@ -181,7 +181,7 @@ export default class HwSessions extends View {
       .child(
         h_flex()
           .items_center()
-          .child(div().flex_1().map(text("heading")).font_semibold().child("Sessions wiederaufnehmen"))
+          .child(div().flex_1().map(text("heading")).font_semibold().child("Restore sessions"))
           .when(restorable.length > 0, (el) =>
             el.child(
               div()
@@ -198,7 +198,7 @@ export default class HwSessions extends View {
                   for (const s of restorable) this.restoreOne(s);
                   evCx.notify();
                 })
-                .child("Alle starten"),
+                .child("Start all"),
             ),
           )
           .child(
@@ -226,7 +226,7 @@ export default class HwSessions extends View {
             .bg(t.hover)
             .map(text("meta"))
             .text_color(t.muted)
-            .child("Hinweis für Linux-Remotes: `loginctl enable-linger` verhindert Abbrüche beim Logout."),
+            .child("Linux remotes: `loginctl enable-linger` keeps sessions alive after logout."),
         ),
       )
       .child(
@@ -243,7 +243,7 @@ export default class HwSessions extends View {
                 .p(SPACE.lg)
                 .map(text("meta"))
                 .text_color(t.dim)
-                .child("Keine abgebrochenen Sessions zum Wiederaufnehmen."),
+                .child("No interrupted sessions to restore."),
             ),
           )
           .children(
@@ -306,7 +306,7 @@ export default class HwSessions extends View {
                           this.restoreOne(s, { fresh: true });
                           evCx.notify();
                         })
-                        .child("Frisch starten"),
+                        .child("Start fresh"),
                     )
                     .child(
                       div()
@@ -321,7 +321,7 @@ export default class HwSessions extends View {
                           this.dismissOne(s);
                           evCx.notify();
                         })
-                        .child("Verwerfen"),
+                        .child("Discard"),
                     ),
                 ),
             ),

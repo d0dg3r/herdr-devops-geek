@@ -88,6 +88,7 @@ import {
   AKTIV_SORT_LABELS,
   DEFAULT_SIDEBAR_WIDTH,
   SIDEBAR_ID,
+  agentTitle,
   assignSpaceColors,
   attentionCounts,
   buildActiveCockpitEntries,
@@ -106,7 +107,10 @@ import {
   groupSpacesByMachine,
   hasCustomAktivOrder,
   isPromptQueueEnabled,
+  middleTruncate,
   moveAktivSpace,
+  nameCharBudget,
+  namedTabLabel,
   normalizeMachine,
   parseAktivOrder,
   planRememberWidth,
@@ -350,7 +354,7 @@ export default class HwSidebar extends View {
       this.folderInputFocused = true;
       this.folderInput = InputState.new({
         value: this.folderText,
-        placeholder: "Ordnername",
+        placeholder: "Folder name",
       });
       if (this.folderText && typeof this.folderInput.set_selected_range === "function") {
         this.folderInput.set_selected_range({ start: 0, end: this.folderText.length });
@@ -859,7 +863,7 @@ export default class HwSidebar extends View {
           .font_medium()
           .text_color(t.muted)
           .truncate()
-          .child(`Farbe: ${opts.label ?? machineKey}`),
+          .child(`Color: ${opts.label ?? machineKey}`),
       )
       .children(
         MACHINE_PALETTE.map((entry) =>
@@ -895,7 +899,7 @@ export default class HwSidebar extends View {
           .hover((s) => s.bg(t.hover).text_color(t.foreground))
           .cursor_pointer()
           .on_click(() => pick(null))
-          .child(div().flex_1().child("Standard zurücksetzen")),
+          .child(div().flex_1().child("Reset to default")),
       )
       .child(div().h(1).my(SPACE.xxs).bg(t.border))
       .child(
@@ -916,7 +920,7 @@ export default class HwSidebar extends View {
             closeOverlay(opts.overlay);
           })
           .child(icon("x", ICON.md).text_color(t.blocked))
-          .child(div().flex_1().child("Manuelle Ordner leeren")),
+          .child(div().flex_1().child("Clear manual folders")),
       )
       .child(
         h_flex()
@@ -933,7 +937,7 @@ export default class HwSidebar extends View {
             el
               .hover((s) => s.bg(t.hover))
               .cursor_pointer()
-              .tooltip(`Schließt ${idleCount} Spaces ohne Agent; Spaces mit Agent & deren Shells bleiben offen`)
+              .tooltip(`Closes ${idleCount} spaces without an agent; spaces with agents and their shells stay open`)
               .on_click(() => {
                 if (checking()) return;
                 this.closeAgentlessSpaces(targetMachine);
@@ -941,21 +945,16 @@ export default class HwSidebar extends View {
               }),
           )
           .child(icon("x", ICON.md).text_color(idleCount > 0 ? t.blocked : t.dim))
-          .child(div().flex_1().truncate().child(`Spaces ohne Agent schließen (${idleCount})`)),
+          .child(div().flex_1().truncate().child(`Close spaces without an agent (${idleCount})`)),
       );
   }
 
   renderAgentRow(t, entry, now, { nestedUnderSpace = false, compact = false, machineColor = null, machineLabel = null, showMachinePill = false, indent = null } = {}) {
     const { agent, helpers, folded, forced } = entry;
     const pic = appIcon(agent.program, ICON.md, t);
-    const title = nestedUnderSpace
-      ? agent.tab_name || agent.title || agent.program?.name || agent.address
-      : agent.space_name || agent.tab_name || agent.title || agent.address;
-    const detail = nestedUnderSpace
-      ? null
-      : agent.tab_name && agent.tab_name !== title
-        ? agent.tab_name
-        : null;
+    const title = nestedUnderSpace ? agentTitle(agent) : agent.space_name || agentTitle(agent);
+    const tabLabel = namedTabLabel(agent);
+    const detail = nestedUnderSpace ? null : tabLabel && tabLabel !== title ? tabLabel : null;
     const duration = entry.ageAt ? formatAge(now - entry.ageAt) : "";
     const hasHelpers = helpers.length > 0;
     const helperUrgency = helpers.reduce(
@@ -1076,7 +1075,7 @@ export default class HwSidebar extends View {
     const spaceTooltip = [
       mark.label || space.name,
       space.folder || null,
-      mergedCount > 1 ? `${mergedCount} Spaces zusammengefasst` : null,
+      mergedCount > 1 ? `${mergedCount} spaces merged` : null,
     ]
       .filter(Boolean)
       .join(" · ");
@@ -1172,7 +1171,7 @@ export default class HwSidebar extends View {
             .map(text("body"))
             .when(space.active || hasActiveAgents, (el) => el.font_medium().text_color(t.foreground))
             .when(!space.active && !hasActiveAgents, (el) => el.text_color(t.muted))
-            .child(mark.label || space.name),
+            .child(this.fitName(mark.label || space.name, rowIndent + (branchLabel ? 128 : 48))),
         )
         .when(Boolean(branchLabel), (el) =>
           el.child(
@@ -1325,7 +1324,7 @@ export default class HwSidebar extends View {
     if (checking() || !this.alive || !cx) return;
     cx.spawn(async (innerCx) => {
       try {
-        const picked = await pickFolder({ prompt: "Ordner zum Scannen wählen" });
+        const picked = await pickFolder({ prompt: "Choose a folder to scan" });
         if (!picked || !this.alive || checking()) return;
         let targetFolderId = folderId;
         if (!targetFolderId) {
@@ -1384,7 +1383,7 @@ export default class HwSidebar extends View {
         });
         if (!this.alive || checking()) return;
         if (res.code !== 0) {
-          this.discoveryError = "Ordner auf Zielmaschine nicht lesbar.";
+          this.discoveryError = "Folder on target machine is not readable.";
           return;
         }
         const parsed = parseListDirsOutput(res.stdout);
@@ -1421,7 +1420,7 @@ export default class HwSidebar extends View {
         });
         if (!this.alive || checking()) return;
         if (res.code !== 0) {
-          this.discoveryError = "Ordner auf Zielmaschine nicht gefunden.";
+          this.discoveryError = "Folder on target machine not found.";
           innerCx.notify();
           return;
         }
@@ -1518,7 +1517,7 @@ export default class HwSidebar extends View {
               .truncate()
               .map(text("heading"))
               .font_semibold()
-              .child(`Ordner wählen (${machineLabel})`),
+              .child(`Choose folder (${machineLabel})`),
           )
           .child(div().map(text("caption")).text_color(t.muted).child("Esc")),
       )
@@ -1528,7 +1527,7 @@ export default class HwSidebar extends View {
           .gap(SPACE.sm)
           .items_center()
           .child(
-            navBtn("hw-discovery-up", "..", "Übergeordneter Ordner", !parentPath, (_e, evCx) => {
+            navBtn("hw-discovery-up", "..", "Parent folder", !parentPath, (_e, evCx) => {
               if (parentPath) this.loadRemoteDirs(targetMachine, parentPath, evCx);
             }),
           )
@@ -1550,7 +1549,7 @@ export default class HwSidebar extends View {
               .text_color(t.foreground),
           )
           .child(
-            navBtn("hw-discovery-go", "Los", "Ordner öffnen", false, (_e, evCx) => {
+            navBtn("hw-discovery-go", "Go", "Open folder", false, (_e, evCx) => {
               this.loadRemoteDirs(targetMachine, this.discoveryPathText, evCx);
             }),
           ),
@@ -1585,7 +1584,7 @@ export default class HwSidebar extends View {
                 .py(SPACE.md)
                 .map(text("meta"))
                 .text_color(t.muted)
-                .child("Lade Ordner…"),
+                .child("Loading folders…"),
             ),
           )
           .when(!this.remoteBrowserLoading && dirs.length === 0, (el) =>
@@ -1595,7 +1594,7 @@ export default class HwSidebar extends View {
                 .py(SPACE.md)
                 .map(text("meta"))
                 .text_color(t.muted)
-                .child("Keine Unterordner gefunden."),
+                .child("No subfolders found."),
             ),
           )
           .when(!this.remoteBrowserLoading && dirs.length > 0, (el) =>
@@ -1615,7 +1614,7 @@ export default class HwSidebar extends View {
                     this.loadRemoteDirs(targetMachine, dir.path, evCx);
                   })
                   .child(icon("folder", ICON.md).text_color(t.accent))
-                  .child(div().flex_1().min_w(0).truncate().map(text("body")).child(dir.name)),
+                  .child(div().flex_1().min_w(0).truncate().map(text("body")).child(this.fitName(dir.name, 72))),
               ),
             ),
           ),
@@ -1641,7 +1640,7 @@ export default class HwSidebar extends View {
               .on_click(() => {
                 if (!checking()) closeOverlay(opts.overlay);
               })
-              .child("Abbrechen"),
+              .child("Cancel"),
           )
           .child(
             h_flex()
@@ -1656,7 +1655,7 @@ export default class HwSidebar extends View {
               .font_medium()
               .cursor_pointer()
               .on_click((_e, cx) => this.submitDiscoveryPrompt(cx))
-              .child("Diesen Ordner scannen"),
+              .child("Scan this folder"),
           ),
       );
   }
@@ -1712,7 +1711,7 @@ export default class HwSidebar extends View {
           .cursor_pointer()
           .on_click(openSpace)
           .child(icon("plus", ICON.md).text_color(t.muted))
-          .child("Als Space öffnen"),
+          .child("Open as space"),
       )
       .child(
         h_flex()
@@ -1726,7 +1725,7 @@ export default class HwSidebar extends View {
           .cursor_pointer()
           .on_click(hideRepo)
           .child(icon("minus", ICON.md).text_color(t.muted))
-          .child("Ausblenden"),
+          .child("Hide"),
       );
   }
 
@@ -1743,7 +1742,7 @@ export default class HwSidebar extends View {
       .opacity(0.68)
       .hover((s) => s.opacity(1).bg(t.hover))
       .cursor_pointer()
-      .tooltip(`${repo.path} · Klick zum Öffnen als Space`)
+      .tooltip(`${repo.path} · Click to open as space`)
       .on_mouse_down("right", (_e, cx) => {
         cx.stop_propagation();
         this.openRepoMenu(repo);
@@ -1752,7 +1751,7 @@ export default class HwSidebar extends View {
         if (!checking()) run("space.new", { folder: repo.path, machine: repo.machine ?? "" });
       })
       .child(icon(repo.isWorktree ? "git-branch" : "folder", ICON.md).text_color(t.muted))
-      .child(div().flex_1().min_w(0).truncate().map(text("body")).text_color(t.muted).child(repo.name))
+      .child(div().flex_1().min_w(0).truncate().map(text("body")).text_color(t.muted).child(this.fitName(repo.name, indent + 80)))
       .when(Boolean(repo.isWorktree), (el) =>
         el.child(div().flex_none().map(text("caption")).text_color(t.muted).child("wt")),
       );
@@ -1782,7 +1781,8 @@ export default class HwSidebar extends View {
       })
       .child(icon(subfolder.folded ? "chevron-right" : "chevron-down", ICON.sm).text_color(t.muted))
       .child(icon("folder", ICON.md).text_color(t.muted))
-      .child(div().flex_1().min_w(0).truncate().child(subfolder.label))
+      .when(this.fitName(subfolder.label, indentAt(1) + 96) !== subfolder.label, (el) => el.tooltip(subfolder.label))
+      .child(div().flex_1().min_w(0).truncate().child(this.fitName(subfolder.label, indentAt(1) + 96)))
       .when(Boolean(statusIndicator), (el) => el.child(statusIndicator))
       .child(div().flex_none().px(SPACE.xs).map(text("caption")).text_color(t.muted).child(String(subfolder.totalCount)));
   }
@@ -1852,7 +1852,8 @@ export default class HwSidebar extends View {
       .on_click(toggle)
       .child(icon(folder.folded ? "chevron-right" : "chevron-down", ICON.sm).text_color(t.muted))
       .child(icon("folder", ICON.md).text_color(isAuto ? t.accent : t.muted))
-      .child(div().flex_1().min_w(0).truncate().child(folder.name))
+      .when(this.fitName(folder.name, 104) !== folder.name, (el) => el.tooltip(folder.name))
+      .child(div().flex_1().min_w(0).truncate().child(this.fitName(folder.name, 104)))
       .when(isAuto, (el) =>
         el.child(
           div()
@@ -1863,7 +1864,7 @@ export default class HwSidebar extends View {
             .map(text("caption"))
             .text_color(t.muted)
             .hover((s) => s.bg(t.selected).text_color(t.foreground))
-            .tooltip(`Discovery Root neu scannen: ${folder.discoveryRoot.path}`)
+            .tooltip(`Rescan discovery root: ${folder.discoveryRoot.path}`)
             .on_click((_e, evCx) => {
               evCx.stop_propagation();
               this.attemptedRoots.delete(folder.discoveryRoot.folderId);
@@ -1907,7 +1908,7 @@ export default class HwSidebar extends View {
           const tone = telemetryTone(val);
           const valueColor =
             !hasVal || pct === 0
-              ? t.dim
+              ? t.muted
               : tone === "high"
                 ? t.ansi5 ?? t.blocked
                 : tone === "warn"
@@ -2001,7 +2002,7 @@ export default class HwSidebar extends View {
     const repoUnreadMap = shared(FORGE_REPO_UNREAD_KEY);
     const forgeSummary = shared(FORGE_SUMMARY_KEY);
     const aktivIds = activeEntries.map((e) => e.space.id);
-    const sortLabel = AKTIV_SORT_LABELS[aktivOrder.mode] ?? "Manuell";
+    const sortLabel = AKTIV_SORT_LABELS[aktivOrder.mode] ?? "Manual";
     const header = h_flex()
       .id("hw-aktiv-head")
       .h(ROW.sm)
@@ -2010,7 +2011,7 @@ export default class HwSidebar extends View {
       .flex_none()
       .items_center()
       .justify_between()
-      .child(div().map(text("meta")).font_medium().text_color(t.muted).child("Aktiv"))
+      .child(div().map(text("meta")).font_medium().text_color(t.muted).child("Active"))
       .child(
         h_flex()
           .gap(SPACE.xs)
@@ -2028,7 +2029,7 @@ export default class HwSidebar extends View {
               .text_color(aktivOrder.mode === "manual" ? t.muted : t.accent)
               .hover((s) => s.bg(t.selected).text_color(t.foreground))
               .cursor_pointer()
-              .tooltip("Sortierung wechseln (Manuell · A–Z · Status)")
+              .tooltip("Change sort order (Manual · A–Z · Status)")
               .on_mouse_down("left", (_e, evCx) => evCx.stop_propagation())
               .on_click((_e, evCx) => {
                 evCx.stop_propagation();
@@ -2074,7 +2075,7 @@ export default class HwSidebar extends View {
                 .flex_1()
                 .min_w(0)
                 .truncate()
-                .child(`Verschieben: ${fromEntry.space.name} — auf Zielkarte loslassen`),
+                .child(`Move: ${fromEntry.space.name} — drop on the target card`),
             ),
         ]
       : [];
@@ -2224,7 +2225,7 @@ export default class HwSidebar extends View {
                     .flex_none()
                     .map(text("caption"))
                     .text_color(isSource ? t.accent : t.muted)
-                    .tooltip("Ziehen zum Umsortieren")
+                    .tooltip("Drag to reorder")
                     .child("⋮⋮"),
                 )
                 .child(
@@ -2257,7 +2258,7 @@ export default class HwSidebar extends View {
                       .flex_none()
                       .map(text("caption"))
                       .text_color(t.accent)
-                      .tooltip("Angepinnt")
+                      .tooltip("Pinned")
                       .child("★"),
                   ),
                 )
@@ -2302,7 +2303,7 @@ export default class HwSidebar extends View {
                       .border_color(t.border)
                       .map(text("caption"))
                       .text_color(t.muted)
-                      .tooltip(forkParent ? `Fork von ${forkParent}` : "Fork")
+                      .tooltip(forkParent ? `Fork of ${forkParent}` : "Fork")
                       .child(forkIcon(ICON.sm).text_color(t.muted))
                       .child("Fork"),
                   ),
@@ -2334,8 +2335,8 @@ export default class HwSidebar extends View {
                               .hover((s) => s.opacity(1))
                               .tooltip(
                                 pill.isOpen
-                                  ? `${pill.machineKey} · Fokus wechseln`
-                                  : `${pill.machineKey} · Als Space öffnen`,
+                                  ? `${pill.machineKey} · Switch focus`
+                                  : `${pill.machineKey} · Open as space`,
                               )
                               .on_mouse_down("left", (_e, evCx) => evCx.stop_propagation())
                               .on_click((_e, evCx) => {
@@ -2387,10 +2388,10 @@ export default class HwSidebar extends View {
                 .rounded(RADIUS.md)
                 .bg(t.hover)
                 .map(text("caption"))
-                .text_color(prsCount > 0 ? t.foreground : t.dim)
+                .text_color(prsCount > 0 ? t.foreground : t.muted)
                 .hover((s) => s.bg(t.selected).text_color(t.foreground))
                 .cursor_pointer()
-                .tooltip(`PRs für ${space.name} öffnen${breakdown(summary?.prs)}`)
+                .tooltip(`Open PRs for ${space.name}${breakdown(summary?.prs)}`)
                 .on_mouse_down("left", (_e, evCx) => evCx.stop_propagation())
                 .on_click((_e, evCx) => {
                   evCx.stop_propagation();
@@ -2407,10 +2408,10 @@ export default class HwSidebar extends View {
                 .rounded(RADIUS.md)
                 .bg(t.hover)
                 .map(text("caption"))
-                .text_color(issuesCount > 0 ? t.foreground : t.dim)
+                .text_color(issuesCount > 0 ? t.foreground : t.muted)
                 .hover((s) => s.bg(t.selected).text_color(t.foreground))
                 .cursor_pointer()
-                .tooltip(`Issues für ${space.name} öffnen${breakdown(summary?.issues)}`)
+                .tooltip(`Open Issues for ${space.name}${breakdown(summary?.issues)}`)
                 .on_mouse_down("left", (_e, evCx) => evCx.stop_propagation())
                 .on_click((_e, evCx) => {
                   evCx.stop_propagation();
@@ -2427,10 +2428,10 @@ export default class HwSidebar extends View {
                 .rounded(RADIUS.md)
                 .bg(t.hover)
                 .map(text("caption"))
-                .text_color(repoUnread > 0 ? t.accent : t.dim)
+                .text_color(repoUnread > 0 ? t.accent : t.muted)
                 .hover((s) => s.bg(t.selected).text_color(t.foreground))
                 .cursor_pointer()
-                .tooltip(`Notifications für ${space.name} öffnen${breakdown(summary?.notifs)}`)
+                .tooltip(`Open notifications for ${space.name}${breakdown(summary?.notifs)}`)
                 .on_mouse_down("left", (_e, evCx) => evCx.stop_propagation())
                 .on_click((_e, evCx) => {
                   evCx.stop_propagation();
@@ -2450,7 +2451,7 @@ export default class HwSidebar extends View {
               cardAgents.map((agentEntry) => {
                 const { agent, meta } = agentEntry;
                 const pic = appIcon(agent.program, ICON.md, t);
-                const title = agent.tab_name || agent.title || agent.program?.name || agent.address;
+                const title = agentTitle(agent);
                 const titleColor =
                   agent.focused || agent.status === "working" || agent.status === "blocked"
                     ? t.foreground
@@ -2624,7 +2625,7 @@ export default class HwSidebar extends View {
               .rounded(RADIUS.sm)
               .text_color(t.muted)
               .hover((s) => s.bg(t.selected).text_color(t.foreground))
-              .tooltip(`Ordner auf ${group.label} scannen`)
+              .tooltip(`Scan folders on ${group.label}`)
               .on_click((_e, cx) => {
                 cx.stop_propagation();
                 if (group.isLocal) this.addDiscoveryRootLocal(cx);
@@ -2832,8 +2833,8 @@ export default class HwSidebar extends View {
             .hover((s) => s.opacity(1))
             .tooltip(
               pill.isOpen
-                ? `${pill.machineKey} · Fokus wechseln`
-                : `${pill.machineKey} · Lazy als Space öffnen`,
+                ? `${pill.machineKey} · Switch focus`
+                : `${pill.machineKey} · Open as space (lazy)`,
             )
             .on_click((_e, evCx) => {
               evCx.stop_propagation();
@@ -2849,10 +2850,12 @@ export default class HwSidebar extends View {
       : [];
 
     const hasAgents = Array.isArray(repo.agents) && repo.agents.length > 0;
+    const headIndent = indent !== null ? indent : insideFolder ? indentAt(1) : indentAt(0);
+    const repoLabel = this.fitName(repo.name, headIndent + 64 + pills.length * 48);
     const head = h_flex()
       .id(`hw-urepo-${repo.key}`)
       .h(ROW.md)
-      .pl(indent !== null ? indent : insideFolder ? indentAt(1) : indentAt(0))
+      .pl(headIndent)
       .pr(SPACE.md)
       .gap(SPACE.sm)
       .rounded(RADIUS.md)
@@ -2878,8 +2881,9 @@ export default class HwSidebar extends View {
           .truncate()
           .map(text("body"))
           .text_color(repo.hasOpenSpace ? t.foreground : t.muted)
-          .child(repo.name),
+          .child(repoLabel),
       )
+      .when(repoLabel !== repo.name, (el) => el.tooltip(repo.path ?? repo.name))
       .children(pills)
       .when(hasAgents && repo.status !== "blocked" && repo.status !== "done", (el) =>
         el.child(div().size(DOT.sm).rounded_full().flex_none().bg(t.accent)),
@@ -2991,7 +2995,8 @@ export default class HwSidebar extends View {
             .on_click((_e, evCx) => this.toggleUnifiedFolder(fg.key, evCx))
             .child(icon(isExpanded ? "chevron-down" : "chevron-right", ICON.sm).text_color(t.muted))
             .child(icon("folder", ICON.md).text_color(t.accent))
-            .child(div().flex_1().min_w(0).truncate().child(fg.name))
+            .when(this.fitName(fg.name, 96) !== fg.name, (el) => el.tooltip(fg.name))
+            .child(div().flex_1().min_w(0).truncate().child(this.fitName(fg.name, 96)))
             .when(Boolean(statusIndicator), (el) => el.child(statusIndicator))
             .child(div().map(text("caption")).text_color(t.muted).child(String(fg.repos.length))),
         );
@@ -3034,7 +3039,8 @@ export default class HwSidebar extends View {
               })
               .child(icon(subFolded ? "chevron-right" : "chevron-down", ICON.sm).text_color(t.muted))
               .child(icon("folder", ICON.md).text_color(t.muted))
-              .child(div().flex_1().min_w(0).truncate().child(sub.name))
+              .when(this.fitName(sub.name, indentAt(1) + 96) !== sub.name, (el) => el.tooltip(sub.name))
+              .child(div().flex_1().min_w(0).truncate().child(this.fitName(sub.name, indentAt(1) + 96)))
               .when(Boolean(subIndicator), (el) => el.child(subIndicator))
               .child(div().map(text("caption")).text_color(t.muted).child(String(sub.repos.length))),
           );
@@ -3072,7 +3078,7 @@ export default class HwSidebar extends View {
             .map(text("meta"))
             .font_medium()
             .text_color(t.muted)
-            .child("Sonstige"),
+            .child("Other"),
         );
         for (const other of unified.otherSpaces) {
           const mark = spaceMark(other.space, {
@@ -3137,7 +3143,7 @@ export default class HwSidebar extends View {
       t,
       "hw-view-toggle",
       sidebarView === "repos" ? "layers" : "monitor",
-      sidebarView === "repos" ? "Zur Maschinen-Ansicht wechseln" : "Zur Unified Repo View wechseln",
+      sidebarView === "repos" ? "Switch to machine view" : "Switch to unified Repo view",
       () => {
         if (!checking()) {
           setShared(SIDEBAR_VIEW_KEY, sidebarView === "repos" ? "machines" : "repos");
@@ -3151,13 +3157,13 @@ export default class HwSidebar extends View {
         el
           .child(viewToggle)
           .child(
-            this.button(t, "hw-add-discovery", "folder-plus", "Ordner öffnen & Repos scannen", (_e, evCx) => {
+            this.button(t, "hw-add-discovery", "folder-plus", "Open folder & scan repos", (_e, evCx) => {
               if (activeMachine) this.openDiscoveryPrompt({ machine: activeMachine });
               else this.addDiscoveryRootLocal(evCx);
             }),
           )
           .child(
-            this.button(t, "hw-new-folder", "folder", "Neuer leerer Ordner", () => {
+            this.button(t, "hw-new-folder", "folder", "New empty folder", () => {
               this.openFolderPrompt({ mode: "create", on: activeMachine });
             }),
           ),
@@ -3336,7 +3342,7 @@ export default class HwSidebar extends View {
       .text_color(t.muted)
       .hover((s) => s.bg(alphaHex(t.blocked, "22")).text_color(t.blocked))
       .cursor_pointer()
-      .tooltip("Herdr beenden (Terminals laufen im Hintergrund weiter)")
+      .tooltip("Quit Herdr (terminals keep running in the background)")
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
       .on_click(quitApp)
       .child(div().text_size(ICON.md).child("⏻"));
@@ -3451,7 +3457,7 @@ export default class HwSidebar extends View {
   renderFolderPrompt(t) {
     const opts = props() ?? {};
     const isRename = opts.mode === "rename";
-    const title = isRename ? "Ordner umbenennen" : "Neuer Ordner";
+    const title = isRename ? "Rename folder" : "New folder";
     const canSave = String(this.folderText ?? "").replace(/\s+/g, " ").trim().length > 0;
     const btn = (id, label, primary, action) =>
       h_flex()
@@ -3509,10 +3515,10 @@ export default class HwSidebar extends View {
           .pt(SPACE.xl)
           .gap(SPACE.md)
           .justify_end()
-          .child(btn("hw-folder-cancel", "Abbrechen", false, () => {
+          .child(btn("hw-folder-cancel", "Cancel", false, () => {
             if (!checking()) closeOverlay(opts.overlay);
           }))
-          .child(btn("hw-folder-save", "Speichern", true, () => this.submitFolderPrompt())),
+          .child(btn("hw-folder-save", "Save", true, () => this.submitFolderPrompt())),
       );
   }
 
@@ -3523,7 +3529,7 @@ export default class HwSidebar extends View {
     const items = [
       {
         key: "rename",
-        label: "Umbenennen",
+        label: "Rename",
         icon: "square-pen",
         danger: false,
         run: () => {
@@ -3539,7 +3545,7 @@ export default class HwSidebar extends View {
       },
       {
         key: linkedRoot ? "unlink-discovery" : "bind-discovery",
-        label: linkedRoot ? "Discovery trennen" : "An Discovery Root binden",
+        label: linkedRoot ? "Unlink discovery" : "Link to discovery root",
         icon: linkedRoot ? "minus" : "search",
         danger: false,
         run: (evCx) => {
@@ -3558,7 +3564,7 @@ export default class HwSidebar extends View {
       },
       {
         key: "delete",
-        label: "Ordner löschen",
+        label: "Delete folder",
         icon: "x",
         danger: true,
         run: () => {
@@ -3570,7 +3576,7 @@ export default class HwSidebar extends View {
       },
       {
         key: "clear-manual",
-        label: "Alle manuellen Ordner leeren",
+        label: "Clear all manual folders",
         icon: "x",
         danger: true,
         run: () => {
@@ -3611,7 +3617,7 @@ export default class HwSidebar extends View {
           .font_medium()
           .text_color(t.muted)
           .truncate()
-          .child(opts.folderName ?? "Ordner"),
+          .child(opts.folderName ?? "Folder"),
       )
       .children(
         items.map((item, index) =>
@@ -3654,7 +3660,7 @@ export default class HwSidebar extends View {
       const idx = groupVisible.indexOf(spaceId);
       aktivActions.push({
         key: "aktiv-pin",
-        label: isPinned ? "Pin lösen" : "Anpinnen",
+        label: isPinned ? "Unpin" : "Pin",
         glyph: "★",
         active: isPinned,
         danger: false,
@@ -3667,7 +3673,7 @@ export default class HwSidebar extends View {
       if (idx > 0) {
         aktivActions.push({
           key: "aktiv-top",
-          label: "Ganz nach oben",
+          label: "Move to top",
           glyph: "⤒",
           active: false,
           danger: false,
@@ -3679,7 +3685,7 @@ export default class HwSidebar extends View {
         });
         aktivActions.push({
           key: "aktiv-up",
-          label: "Nach oben",
+          label: "Move up",
           glyph: "↑",
           active: false,
           danger: false,
@@ -3693,7 +3699,7 @@ export default class HwSidebar extends View {
       if (idx >= 0 && idx < groupVisible.length - 1) {
         aktivActions.push({
           key: "aktiv-down",
-          label: "Nach unten",
+          label: "Move down",
           glyph: "↓",
           active: false,
           danger: false,
@@ -3705,7 +3711,7 @@ export default class HwSidebar extends View {
         });
         aktivActions.push({
           key: "aktiv-bottom",
-          label: "Ganz nach unten",
+          label: "Move to bottom",
           glyph: "⤓",
           active: false,
           danger: false,
@@ -3719,7 +3725,7 @@ export default class HwSidebar extends View {
       if (hasCustomAktivOrder(aktivOrder)) {
         aktivActions.push({
           key: "aktiv-reset",
-          label: "Reihenfolge zurücksetzen",
+          label: "Reset order",
           glyph: "↺",
           active: false,
           danger: false,
@@ -3748,7 +3754,7 @@ export default class HwSidebar extends View {
     if (currentFolder) {
       folderActions.push({
         key: "remove",
-        label: "Aus Ordner entfernen",
+        label: "Remove from folder",
         icon: "minus",
         active: false,
         danger: false,
@@ -3822,7 +3828,7 @@ export default class HwSidebar extends View {
               .font_medium()
               .text_color(t.muted)
               .truncate()
-              .child("AKTIV-Reihenfolge"),
+              .child("Active order"),
           )
           .children(aktivActions.map((item, i) => renderActionItem(item, i)))
           .child(div().h(1).my(SPACE.xs).mx(SPACE.sm).bg(t.border)),
@@ -3835,7 +3841,7 @@ export default class HwSidebar extends View {
           .font_medium()
           .text_color(t.muted)
           .truncate()
-          .child("In Ordner verschieben"),
+          .child("Move to folder"),
       )
       .when(compatibleFolders.length === 0, (el) =>
         el.child(
@@ -3844,10 +3850,17 @@ export default class HwSidebar extends View {
             .py(SPACE.sm)
             .map(text("meta"))
             .text_color(t.muted)
-            .child("Keine Ordner auf dieser Maschine."),
+            .child("No folders on this machine."),
         ),
       )
       .children(folderActions.map((item, i) => renderActionItem(item, aktivActions.length + i)));
+  }
+
+  /** Middle-truncates a name for a row that keeps `reservedPx` for indent, icons and trailing bits. */
+  fitName(name, reservedPx) {
+    const full = String(name ?? "");
+    const width = this.sidebarWidth ?? DEFAULT_SIDEBAR_WIDTH;
+    return middleTruncate(full, nameCharBudget(width - reservedPx));
   }
 
   render(cx) {
@@ -3878,6 +3891,7 @@ export default class HwSidebar extends View {
     const sidebarNode = findNode(root, SIDEBAR_ID);
     const width = sidebarNode?.size?.px ?? DEFAULT_SIDEBAR_WIDTH;
     const narrow = !expanded(width);
+    this.sidebarWidth = width;
     const opts = layoutOptions();
     const allSpaces = spaces();
     const allAgents = agents();

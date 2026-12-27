@@ -1,4 +1,4 @@
-import { View, div } from "gpui-kit";
+import { View, div, svg } from "gpui-kit";
 import { Input, InputState, ScrollHandle, h_flex, v_flex } from "gpui-base";
 import {
   agents,
@@ -27,9 +27,11 @@ import {
   toggleItemAutoSend,
   truncatePromptPreview,
 } from "./model.js";
-import { DOT, ICON, RADIUS, ROW, SPACE, text } from "./style.js";
+import { DOT, FONT, ICON, RADIUS, ROW, SPACE, text } from "./style.js";
 
 const LIST_MAX_H = 220;
+const BODY_W = 300;
+const QUEUE_ICON = "mods/workspace-chrome/layers.svg";
 
 function statusColor(status, colors) {
   switch (status) {
@@ -53,7 +55,7 @@ export default class HwQueue extends View {
     this.sendingId = null;
     this.autoPaused = false;
     this.lastError = null;
-    this.input = InputState.new({ placeholder: "Prompt für Agent einreihen…" });
+    this.input = InputState.new({ placeholder: "Queue a prompt for the agent…" });
     this.input.on("submit", (_e, submitCx) => this.enqueueCurrentInput(submitCx));
     this.scroll = ScrollHandle.new();
 
@@ -99,7 +101,7 @@ export default class HwQueue extends View {
       agentsList: agents(),
     });
     if (!target) {
-      this.lastError = "Kein aktives Terminal gefunden.";
+      this.lastError = "No active terminal found.";
       cx.notify();
       return;
     }
@@ -131,7 +133,7 @@ export default class HwQueue extends View {
         this.writeItems(removeQueueItem(this.readItems(), item.id));
       } else {
         const detail = (res?.stderr || res?.stdout || "").trim();
-        this.lastError = detail || `hc send fehlgeschlagen (Exit ${res?.code ?? "?"})`;
+        this.lastError = detail || `hc send failed (exit ${res?.code ?? "?"})`;
       }
     } catch (err) {
       if (!this.alive) return;
@@ -150,95 +152,126 @@ export default class HwQueue extends View {
     this.sendItem(candidate, cx);
   }
 
-  renderHeader(items, target, colors, isRightEdge) {
-    const badge = div()
-      .px(SPACE.sm)
-      .py(SPACE.xxs)
-      .rounded(RADIUS.sm)
-      .bg(items.length > 0 ? colors.accent : colors.surface)
-      .text_color(items.length > 0 ? colors.background : colors.muted)
-      .map(text("caption"))
-      .font_medium()
-      .child(String(items.length));
-
-    const titleBlock = h_flex()
-      .gap(SPACE.sm)
+  iconButton(id, label, tooltip, colors, onClick, { active = false, accent = false } = {}) {
+    return div()
+      .id(id)
+      .size(ROW.sm)
+      .flex_none()
+      .flex()
       .items_center()
+      .justify_center()
+      .rounded(RADIUS.sm)
+      .bg(active ? colors.surface : colors.background)
+      .text_size(ICON.md)
+      .text_color(accent ? colors.accent : active ? colors.foreground : colors.muted)
+      .cursor_pointer()
+      .hover((s) => s.bg(colors.hover).text_color(colors.foreground))
+      .tooltip(tooltip)
+      .on_click((_e, cx) => onClick(cx))
+      .child(label);
+  }
+
+  // Randspalte: das Einzige, was im eingeklappten Drawer (peek) sichtbar ist.
+  renderEdge(items, colors) {
+    const hasItems = items.length > 0;
+    return v_flex()
+      .id("hw-queue-edge")
+      .w(ROW.sm)
+      .flex_none()
+      .items_center()
+      .gap(SPACE.xs)
+      .py(SPACE.xs)
+      .tooltip(
+        hasItems
+          ? `Prompt queue: ${items.length} waiting${this.autoPaused ? " (auto-send paused)" : ""}`
+          : "Prompt queue (Alt+Shift+Q)",
+      )
+      .child(
+        svg(QUEUE_ICON)
+          .size(ICON.md)
+          .flex_none()
+          .text_color(hasItems ? colors.accent : colors.muted),
+      )
+      .child(
+        div()
+          .map(text("caption"))
+          .font_medium()
+          .font_family(FONT.mono)
+          .text_color(hasItems ? colors.foreground : colors.muted)
+          .child(String(items.length)),
+      )
+      .when(this.autoPaused, (el) =>
+        el.child(div().size(DOT.sm).rounded_full().bg(colors.blocked ?? colors.muted)),
+      );
+  }
+
+  renderHeader(items, target, colors) {
+    const title = v_flex()
+      .flex_1()
+      .min_w(0)
       .child(
         div()
           .map(text("title"))
           .font_semibold()
           .text_color(colors.foreground)
-          .child("Prompt Queue"),
+          .child("Prompt queue"),
       )
-      .when(target, (el) =>
-        el.child(
-          div()
-            .map(text("meta"))
-            .text_color(statusColor(target.status, colors))
-            .child(`→ ${target.label}`),
-        ),
-      );
-
-    const controls = h_flex()
-      .gap(SPACE.xs)
-      .items_center()
       .child(
         div()
-          .id("hw-queue-autopause")
-          .px(SPACE.sm)
-          .py(SPACE.xxs)
-          .rounded(RADIUS.sm)
-          .bg(this.autoPaused ? colors.surface : colors.background)
-          .border_1()
-          .border_color(colors.border)
-          .map(text("body"))
-          .text_color(this.autoPaused ? colors.muted : colors.foreground)
-          .cursor_pointer()
-          .on_click((_e, cx) => {
-            this.autoPaused = !this.autoPaused;
-            cx.notify();
-          })
-          .child(this.autoPaused ? "Pausiert" : "Auto"),
-      )
-      .when(items.length > 0, (el) =>
-        el.child(
-          div()
-            .id("hw-queue-clear")
-            .px(SPACE.sm)
-            .py(SPACE.xxs)
-            .rounded(RADIUS.sm)
-            .border_1()
-            .border_color(colors.border)
-            .map(text("body"))
-            .text_color(colors.muted)
-            .cursor_pointer()
-            .on_click((_e, cx) => {
-              this.writeItems(clearQueue(this.readItems()));
-              cx.notify();
-            })
-            .child("Leeren"),
-        ),
+          .map(text("meta"))
+          .truncate()
+          .text_color(target ? statusColor(target.status, colors) : colors.muted)
+          .child(target ? `→ ${target.label}` : "No target"),
       );
 
-    const row = h_flex().w_full().items_center().justify_between().gap(SPACE.md);
-    if (isRightEdge) {
-      return row.child(badge).child(titleBlock).child(controls);
-    }
-    return row.child(titleBlock).child(controls).child(badge);
+    const autoToggle = div()
+      .id("hw-queue-autopause")
+      .h(ROW.sm)
+      .px(SPACE.md)
+      .flex()
+      .items_center()
+      .flex_none()
+      .rounded(RADIUS.md)
+      .border_1()
+      .border_color(colors.border)
+      .bg(this.autoPaused ? colors.surface : colors.background)
+      .map(text("meta"))
+      .font_medium()
+      .text_color(this.autoPaused ? colors.muted : colors.foreground)
+      .cursor_pointer()
+      .hover((s) => s.bg(colors.hover))
+      .tooltip(
+        this.autoPaused
+          ? "Auto-send is paused. Click to resume."
+          : "Sends the next prompt when its agent is idle or done. Click to pause.",
+      )
+      .on_click((_e, cx) => {
+        this.autoPaused = !this.autoPaused;
+        cx.notify();
+      })
+      .child(this.autoPaused ? "Paused" : "Auto-send");
+
+    return h_flex()
+      .w_full()
+      .items_center()
+      .gap(SPACE.sm)
+      .child(title)
+      .child(autoToggle)
+      .when(items.length > 0, (el) =>
+        el.child(
+          this.iconButton("hw-queue-clear", "×", "Clear the queue", colors, (cx) => {
+            this.writeItems(clearQueue(this.readItems()));
+            cx.notify();
+          }),
+        ),
+      );
   }
 
-  renderRow(item, index, total, colors, agentStatus, isRightEdge) {
+  renderRow(item, index, total, colors, agentStatus) {
     const isSending = this.sendingId === item.id;
-    const statusDot = div()
-      .size(DOT.md)
-      .rounded_full()
-      .bg(statusColor(agentStatus, colors));
-
     const textCol = v_flex()
       .flex_1()
       .min_w(0)
-      .gap(SPACE.xxs)
       .child(
         div()
           .map(text("body"))
@@ -252,172 +285,94 @@ export default class HwQueue extends View {
           .text_color(colors.muted)
           .truncate()
           .child(
-            `${item.spaceName || item.terminal} · ${item.autoSend ? "Auto" : "Manuell"}${
-              isSending ? " · sendet…" : ""
+            `${item.spaceName || item.terminal} · ${item.autoSend ? "auto" : "manual"}${
+              isSending ? " · sending…" : ""
             }`,
           ),
       );
 
     const actions = h_flex()
-      .gap(SPACE.xs)
+      .flex_none()
+      .gap(SPACE.xxs)
       .items_center()
       .child(
-        div()
-          .id(`hw-queue-send-${item.id}`)
-          .size(ROW.sm)
-          .flex()
-          .items_center()
-          .justify_center()
-          .rounded(RADIUS.sm)
-          .bg(colors.surface)
-          .text_size(ICON.md)
-          .text_color(colors.accent)
-          .cursor_pointer()
-          .on_click((_e, cx) => {
-            this.sendItem(item, cx);
-          })
-          .child("▶"),
+        this.iconButton(`hw-queue-send-${item.id}`, "▶", "Send now", colors, (cx) => this.sendItem(item, cx), {
+          accent: true,
+        }),
       )
       .child(
-        div()
-          .id(`hw-queue-auto-${item.id}`)
-          .size(ROW.sm)
-          .flex()
-          .items_center()
-          .justify_center()
-          .rounded(RADIUS.sm)
-          .bg(item.autoSend ? colors.surface : colors.background)
-          .text_size(ICON.md)
-          .text_color(item.autoSend ? colors.foreground : colors.muted)
-          .cursor_pointer()
-          .on_click((_e, cx) => {
+        this.iconButton(
+          `hw-queue-auto-${item.id}`,
+          "⚡",
+          item.autoSend ? "Auto-send on for this prompt" : "Manual: send with ▶ only",
+          colors,
+          (cx) => {
             this.writeItems(toggleItemAutoSend(this.readItems(), item.id));
             cx.notify();
-          })
-          .child("⚡"),
+          },
+          { active: item.autoSend },
+        ),
       )
       .when(index > 0, (el) =>
         el.child(
-          div()
-            .id(`hw-queue-up-${item.id}`)
-            .size(ROW.sm)
-            .flex()
-            .items_center()
-            .justify_center()
-            .text_size(ICON.md)
-            .text_color(colors.muted)
-            .cursor_pointer()
-            .on_click((_e, cx) => {
-              this.writeItems(moveQueueItem(this.readItems(), item.id, -1));
-              cx.notify();
-            })
-            .child("↑"),
+          this.iconButton(`hw-queue-up-${item.id}`, "↑", "Move up", colors, (cx) => {
+            this.writeItems(moveQueueItem(this.readItems(), item.id, -1));
+            cx.notify();
+          }),
         ),
       )
       .when(index < total - 1, (el) =>
         el.child(
-          div()
-            .id(`hw-queue-down-${item.id}`)
-            .size(ROW.sm)
-            .flex()
-            .items_center()
-            .justify_center()
-            .text_size(ICON.md)
-            .text_color(colors.muted)
-            .cursor_pointer()
-            .on_click((_e, cx) => {
-              this.writeItems(moveQueueItem(this.readItems(), item.id, 1));
-              cx.notify();
-            })
-            .child("↓"),
+          this.iconButton(`hw-queue-down-${item.id}`, "↓", "Move down", colors, (cx) => {
+            this.writeItems(moveQueueItem(this.readItems(), item.id, 1));
+            cx.notify();
+          }),
         ),
       )
       .child(
-        div()
-          .id(`hw-queue-del-${item.id}`)
-          .size(ROW.sm)
-          .flex()
-          .items_center()
-          .justify_center()
-          .text_size(ICON.md)
-          .text_color(colors.muted)
-          .cursor_pointer()
-          .on_click((_e, cx) => {
-            this.writeItems(removeQueueItem(this.readItems(), item.id));
-            cx.notify();
-          })
-          .child("×"),
+        this.iconButton(`hw-queue-del-${item.id}`, "×", "Remove", colors, (cx) => {
+          this.writeItems(removeQueueItem(this.readItems(), item.id));
+          cx.notify();
+        }),
       );
 
-    const row = h_flex()
+    return h_flex()
       .w_full()
       .px(SPACE.sm)
-      .py(SPACE.sm)
+      .py(SPACE.xs)
       .gap(SPACE.sm)
       .items_center()
       .rounded(RADIUS.md)
-      .bg(colors.surface);
-
-    if (isRightEdge) {
-      return row.child(statusDot).child(textCol).child(actions);
-    }
-    return row.child(textCol).child(actions).child(statusDot);
+      .bg(colors.surface)
+      .child(div().size(DOT.md).flex_none().rounded_full().bg(statusColor(agentStatus, colors)))
+      .child(textCol)
+      .child(actions);
   }
 
-  render() {
-    const colors = theme();
-    const pos = placement() ?? { edge: "right", vertical: true };
-    const isRightEdge = pos.edge === "right";
-    const items = this.readItems();
-    const agentList = agents();
-    const statusByAddr = new Map(agentList.map((a) => [a.address, a.status]));
-    const target = resolveTargetTerminal({
-      focusedPane: focused(),
-      agentsList: agentList,
-    });
-
+  renderBody(items, target, colors, statusByAddr) {
     return v_flex()
-      .w(pos.vertical ? 320 : 420)
-      .px(SPACE.md)
-      .py(SPACE.sm)
-      .gap(SPACE.sm)
-      .child(this.renderHeader(items, target, colors, isRightEdge))
+      .w(BODY_W)
+      .flex_none()
+      .gap(SPACE.md)
+      .child(this.renderHeader(items, target, colors))
       .child(
         h_flex()
           .w_full()
           .gap(SPACE.xs)
           .items_center()
+          .child(div().flex_1().min_w(0).child(Input.new(this.input).w_full()))
           .child(
-            div()
-              .flex_1()
-              .min_w(0)
-              .child(Input.new(this.input).w_full()),
-          )
-          .child(
-            div()
-              .id("hw-queue-add")
-              .size(ROW.sm)
-              .flex_none()
-              .flex()
-              .items_center()
-              .justify_center()
-              .rounded(RADIUS.sm)
-              .bg(colors.accent)
-              .text_color(colors.background)
-              .text_size(ICON.md)
-              .font_medium()
-              .cursor_pointer()
-              .on_click((_e, cx) => {
-                this.enqueueCurrentInput(cx);
-              })
-              .child("+"),
+            this.iconButton("hw-queue-add", "+", "Add to queue (Enter)", colors, (cx) => this.enqueueCurrentInput(cx), {
+              accent: true,
+              active: true,
+            }),
           ),
       )
       .when(this.lastError, (el) =>
         el.child(
           div()
             .map(text("meta"))
-            .text_color(colors.error ?? colors.accent)
+            .text_color(colors.error ?? colors.blocked ?? colors.accent)
             .child(this.lastError),
         ),
       )
@@ -431,26 +386,37 @@ export default class HwQueue extends View {
           .child(
             items.length === 0
               ? div()
-                  .py(SPACE.sm)
+                  .py(SPACE.xs)
                   .map(text("meta"))
                   .text_color(colors.muted)
-                  .child("Keine Prompts in der Warteschlange.")
+                  .child("No prompts queued. They are sent when the agent is idle.")
               : v_flex()
                   .w_full()
                   .gap(SPACE.xs)
                   .children(
                     items.map((item, idx) =>
-                      this.renderRow(
-                        item,
-                        idx,
-                        items.length,
-                        colors,
-                        statusByAddr.get(item.terminal) ?? null,
-                        isRightEdge,
-                      ),
+                      this.renderRow(item, idx, items.length, colors, statusByAddr.get(item.terminal) ?? null),
                     ),
                   ),
           ),
       );
+  }
+
+  render() {
+    const colors = theme();
+    const pos = placement() ?? { edge: "right", vertical: true };
+    const items = this.readItems();
+    const agentList = agents();
+    const statusByAddr = new Map(agentList.map((a) => [a.address, a.status]));
+    const target = resolveTargetTerminal({
+      focusedPane: focused(),
+      agentsList: agentList,
+    });
+
+    const edge = this.renderEdge(items, colors);
+    const body = this.renderBody(items, target, colors, statusByAddr);
+    // Am rechten Rand liegt die Randspalte rechts, sonst links (Peek zeigt die Randseite).
+    const root = h_flex().px(SPACE.sm).py(SPACE.xs).gap(SPACE.lg).items_start();
+    return pos.edge === "right" ? root.child(body).child(edge) : root.child(edge).child(body);
   }
 }

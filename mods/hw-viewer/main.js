@@ -126,7 +126,7 @@ export default class HwViewer extends View {
     });
     this.newUrlInput = InputState.new({
       value: "",
-      placeholder: "https://… oder localhost:3000",
+      placeholder: "https://… or localhost:3000",
     });
     this.newUrlInput.on("change", (_e, innerCx) => {
       this.newUrlError = null;
@@ -150,7 +150,7 @@ export default class HwViewer extends View {
     const raw = this.newUrlInput?.value?.() ?? "";
     const normalized = normalizeBrowserUrl(raw);
     if (!normalized || !isAllowedBrowserUrl(normalized)) {
-      this.newUrlError = "Bitte gültige URL eingeben (z. B. https://example.com oder localhost:3000).";
+      this.newUrlError = "Enter a valid URL (e.g. https://example.com or localhost:3000).";
       cx.notify();
       return;
     }
@@ -423,7 +423,7 @@ export default class HwViewer extends View {
           });
           if (!this.alive) return;
           if (text === null) {
-            this.tabContent.set(tab.id, { loading: false, error: "Datei nicht gefunden oder > 1 MiB." });
+            this.tabContent.set(tab.id, { loading: false, error: "File not found or larger than 1 MiB." });
           } else {
             const slice = formatLineSlice(text, tab.line);
             const editorState = EditorState.new({
@@ -476,7 +476,7 @@ export default class HwViewer extends View {
         if (!this.alive) return;
         this.tabContent.set(tab.id, {
           loading: false,
-          error: String(err?.message || err || "Fehler beim Laden."),
+          error: String(err?.message || err || "Failed to load."),
         });
         innerCx.notify();
       }
@@ -498,7 +498,7 @@ export default class HwViewer extends View {
       const byteSize = Number.parseInt(String(sizeRes.stdout ?? "").trim(), 10);
       if (!isWithinRemoteBinaryLimit(byteSize)) {
         throw new Error(
-          `Remote-Datei zu groß (${formatBytes(byteSize)}, Limit ${formatBytes(REMOTE_BINARY_LIMIT_BYTES)}).`,
+          `Remote file too large (${formatBytes(byteSize)}, limit ${formatBytes(REMOTE_BINARY_LIMIT_BYTES)}).`,
         );
       }
       const b64Res = await exec("base64", [tab.target], {
@@ -506,7 +506,7 @@ export default class HwViewer extends View {
         timeout: 30000,
       });
       if (b64Res.code !== 0) {
-        throw new Error("Remote-Datei konnte nicht übertragen werden.");
+        throw new Error("Could not transfer remote file.");
       }
       const writeRes = await exec(
         "sh",
@@ -514,14 +514,14 @@ export default class HwViewer extends View {
         { timeout: 20000 },
       );
       if (writeRes.code !== 0) {
-        throw new Error("Lokaler Cache konnte nicht geschrieben werden.");
+        throw new Error("Could not write local cache.");
       }
       await this.recordCacheEntry(relPath, relPath, byteSize);
       return relPath;
     }
 
     const cpRes = await exec("cp", ["--", tab.target, absPath], { timeout: 15000 });
-    if (cpRes.code !== 0) throw new Error("Datei konnte nicht in den Viewer-Cache kopiert werden.");
+    if (cpRes.code !== 0) throw new Error("Could not copy file into the viewer cache.");
     const sizeRes = await exec("sh", ["-c", `wc -c < ${shellQuote(absPath)}`], { timeout: 5000 });
     const byteSize = Number.parseInt(String(sizeRes.stdout ?? "").trim(), 10) || 0;
     await this.recordCacheEntry(relPath, relPath, byteSize);
@@ -535,7 +535,7 @@ export default class HwViewer extends View {
     if (!normalized || !isAllowedBrowserUrl(normalized)) {
       this.tabContent.set(tab.id, {
         loading: false,
-        error: "Ungültige URL (nur http/https erlaubt).",
+        error: "Invalid URL (only http/https allowed).",
       });
       cx.notify();
       return;
@@ -559,7 +559,7 @@ export default class HwViewer extends View {
       this.tabContent.set(tab.id, {
         loading: false,
         browserState: "unavailable",
-        error: "Interaktiver Chromium-Sidecar nicht verfügbar — nutze „Extern öffnen“.",
+        error: "Interactive Chromium sidecar unavailable — use “Open externally”.",
       });
       cx.notify();
       return;
@@ -608,7 +608,7 @@ export default class HwViewer extends View {
     if (renderRes.code !== 0) {
       this.tabContent.set(tab.id, {
         loading: false,
-        error: "pdftoppm fehlgeschlagen (Poppler installiert?).",
+        error: "pdftoppm failed (is Poppler installed?).",
       });
       cx.notify();
       return;
@@ -637,7 +637,7 @@ export default class HwViewer extends View {
   renderTabStrip(t) {
     const stop = (_e, evCx) => evCx.stop_propagation();
     const linkMode = parseLinkMode(shared(VIEWER_LINK_MODE_KEY));
-    const linkLabel = LINK_MODE_LABELS[linkMode] ?? "Links: Fragen";
+    const linkLabel = LINK_MODE_LABELS[linkMode] ?? "Links: Ask";
     return h_flex()
       .id("hw-viewer-tabs")
       .h(ROW.lg)
@@ -694,7 +694,7 @@ export default class HwViewer extends View {
                       .size(DOT.sm)
                       .rounded_full()
                       .bg(t.ansi5 ?? t.accent)
-                      .tooltip("Inkognito-Tab (ohne Login)"),
+                      .tooltip("Incognito tab (no login)"),
                   ),
                 )
                 .child(svg(tabIcon(tab.kind)).size(ICON.md).flex_none())
@@ -749,7 +749,7 @@ export default class HwViewer extends View {
               .when(this.showNewUrlBar, (el) => el.bg(t.selected))
               .hover((s) => s.bg(t.hover).text_color(t.foreground))
               .cursor_pointer()
-              .tooltip("Neue URL im Browser öffnen")
+              .tooltip("Open new URL in the browser")
               .on_mouse_down("left", stop)
               .on_click((_e, evCx) => {
                 evCx.stop_propagation();
@@ -776,7 +776,7 @@ export default class HwViewer extends View {
           .text_color(linkMode === "ask" ? t.muted : t.foreground)
           .hover((s) => s.bg(t.selected).text_color(t.foreground))
           .cursor_pointer()
-          .tooltip("Standard für Terminal-Links wechseln (Fragen · Intern · Extern)")
+          .tooltip("Change default for terminal links (Ask · Internal · External)")
           .on_mouse_down("left", stop)
           .on_click((_e, evCx) => {
             evCx.stop_propagation();
@@ -829,7 +829,7 @@ export default class HwViewer extends View {
               .cursor_pointer()
               .hover((s) => s.opacity(0.9))
               .on_click((_e, evCx) => this.openUrlFromInput(evCx, { incognito: false }))
-              .child("Öffnen"),
+              .child("Open"),
           )
           .child(
             h_flex()
@@ -846,9 +846,9 @@ export default class HwViewer extends View {
               .map(text("body"))
               .cursor_pointer()
               .hover((s) => s.bg(t.selected))
-              .tooltip("Ohne Login im Inkognito-Kontext öffnen")
+              .tooltip("Open in incognito context (no login)")
               .on_click((_e, evCx) => this.openUrlFromInput(evCx, { incognito: true }))
-              .child("Inkognito"),
+              .child("Incognito"),
           )
           .child(
             h_flex()
@@ -910,7 +910,7 @@ export default class HwViewer extends View {
                 .text_size(ICON.md)
                 .cursor_pointer()
                 .hover((s) => s.bg(t.hover))
-                .tooltip("Zurück")
+                .tooltip("Back")
                 .on_click((_e, evCx) => this.sendBrowserCommand({ type: "back" }, evCx))
                 .child("◀"),
             )
@@ -926,7 +926,7 @@ export default class HwViewer extends View {
                 .text_size(ICON.md)
                 .cursor_pointer()
                 .hover((s) => s.bg(t.hover))
-                .tooltip("Vorwärts")
+                .tooltip("Forward")
                 .on_click((_e, evCx) => this.sendBrowserCommand({ type: "forward" }, evCx))
                 .child("▶"),
             )
@@ -942,7 +942,7 @@ export default class HwViewer extends View {
                 .text_size(ICON.md)
                 .cursor_pointer()
                 .hover((s) => s.bg(t.hover))
-                .tooltip("Neu laden")
+                .tooltip("Reload")
                 .on_click((_e, evCx) => {
                   if (this.sidecar) this.sendBrowserCommand({ type: "reload" }, evCx);
                   else this.ensureTabLoaded(tab, evCx, { force: true });
@@ -974,7 +974,7 @@ export default class HwViewer extends View {
                     .map(text("caption"))
                     .font_medium()
                     .text_color(t.ansi5 ?? t.accent)
-                    .child("Inkognito"),
+                    .child("Incognito"),
                 )
                 .child(
                   div()
@@ -986,7 +986,7 @@ export default class HwViewer extends View {
                     .bg(t.hover)
                     .cursor_pointer()
                     .hover((s) => s.bg(t.selected))
-                    .tooltip("Inkognito-Sitzung leeren & neu laden")
+                    .tooltip("Clear incognito session & reload")
                     .on_click((_e, evCx) => {
                       this.lastFrameSeq = 0;
                       this.sendBrowserCommand(
@@ -995,7 +995,7 @@ export default class HwViewer extends View {
                       );
                       evCx.notify();
                     })
-                    .child("Leeren"),
+                    .child("Clear"),
                 ),
             )
             .when(!tab.incognito, (el) =>
@@ -1009,7 +1009,7 @@ export default class HwViewer extends View {
                   .bg(t.hover)
                   .cursor_pointer()
                   .hover((s) => s.bg(t.selected))
-                  .tooltip("Diese Seite im Inkognito-Tab (ohne Login) öffnen")
+                  .tooltip("Open this page in an incognito tab (no login)")
                   .on_click((_e, evCx) => {
                     this.state = openViewerTab(this.state, {
                       kind: "browser",
@@ -1021,7 +1021,7 @@ export default class HwViewer extends View {
                     if (active) this.ensureTabLoaded(active, evCx, { force: true });
                     evCx.notify();
                   })
-                  .child("Inkognito"),
+                  .child("Incognito"),
               ),
             )
             .child(
@@ -1034,14 +1034,14 @@ export default class HwViewer extends View {
                 .bg(t.hover)
                 .cursor_pointer()
                 .hover((s) => s.bg(t.selected))
-                .tooltip("Im System-Browser öffnen")
+                .tooltip("Open in system browser")
                 .on_click(() => this.openExternally(tab.target))
                 .child("↗ Extern"),
             ),
         )
         .child(
           !content || content.loading
-            ? div().p(SPACE.lg).text_color(t.muted).map(text("meta")).child("Starte interaktiven Browser…")
+            ? div().p(SPACE.lg).text_color(t.muted).map(text("meta")).child("Starting interactive browser…")
             : content.error
               ? v_flex()
                   .p(SPACE.xl)
@@ -1057,7 +1057,7 @@ export default class HwViewer extends View {
                       .map(text("body"))
                       .cursor_pointer()
                       .on_click(() => this.openExternally(tab.target))
-                      .child("Extern öffnen"),
+                      .child("Open externally"),
                   )
               : div()
                   .id(`hw-browser-viewport-${tab.id}`)
@@ -1141,13 +1141,13 @@ export default class HwViewer extends View {
                           .absolute()
                           .inset_0()
                           .child(image(content.relPath).size_full())
-                      : div().p(SPACE.lg).text_color(t.muted).map(text("meta")).child("Lade Seite…"),
+                      : div().p(SPACE.lg).text_color(t.muted).map(text("meta")).child("Loading page…"),
                   ),
         );
     }
 
     if (!content || content.loading) {
-      return div().p(SPACE.lg).text_color(t.muted).map(text("meta")).child("Lade Vorschau…");
+      return div().p(SPACE.lg).text_color(t.muted).map(text("meta")).child("Loading preview…");
     }
     if (content.error) {
       return v_flex()
@@ -1165,7 +1165,7 @@ export default class HwViewer extends View {
               .map(text("body"))
               .cursor_pointer()
               .on_click(() => this.openExternally(tab.target))
-              .child("Extern öffnen"),
+              .child("Open externally"),
           ),
         );
     }
@@ -1331,10 +1331,10 @@ export default class HwViewer extends View {
                 ? div()
                     .map(text("body"))
                     .text_color(t.foreground)
-                    .child(content.pdfText || "Kein extrahierbarer Text.")
+                    .child(content.pdfText || "No extractable text.")
                 : content.relPath
                   ? image(content.relPath).w_full()
-                  : div().text_color(t.dim).child("Keine Vorschau verfügbar."),
+                  : div().text_color(t.dim).child("No preview available."),
             ),
         );
     }
@@ -1366,7 +1366,7 @@ export default class HwViewer extends View {
                   this.state = updateViewerTab(this.state, tab.id, { markdownRaw: !tab.markdownRaw });
                   evCx.notify();
                 })
-                .child(tab.markdownRaw ? "Vorschau" : "Rohtext"),
+                .child(tab.markdownRaw ? "Preview" : "Raw"),
             ),
         )
         .child(
@@ -1404,7 +1404,7 @@ export default class HwViewer extends View {
               el.child(div().text_color(t.accent).child(`:${tab.line}`)),
             )
             .when(Boolean(content.truncated), (el) =>
-              el.child(div().text_color(t.muted).child("(gekürzt)")),
+              el.child(div().text_color(t.muted).child("(truncated)")),
             ),
         )
         .child(div().flex_1().min_h(0).child(Editor.new(content.editorState).size_full()));
@@ -1420,7 +1420,7 @@ export default class HwViewer extends View {
         div()
           .map(text("meta"))
           .text_color(t.muted)
-          .child(`Binärdatei${content.size !== null ? ` · ${formatBytes(content.size)}` : ""}`),
+          .child(`Binary file${content.size !== null ? ` · ${formatBytes(content.size)}` : ""}`),
       )
       .when(!tab.machine, (el) =>
         el.child(
@@ -1432,7 +1432,7 @@ export default class HwViewer extends View {
             .bg(t.raised ?? t.hover)
             .cursor_pointer()
             .on_click(() => this.openExternally(tab.target))
-            .child("Extern öffnen (xdg-open)"),
+            .child("Open externally (xdg-open)"),
         ),
       );
   }
@@ -1461,11 +1461,11 @@ export default class HwViewer extends View {
       closeOverlay(opts.overlay);
     };
     const actions = [
-      { key: "internal", label: "Intern öffnen (mit Login)", glyph: "▣", run: () => openInternal(false) },
-      { key: "incognito", label: "Inkognito öffnen (ohne Login)", glyph: "◌", run: () => openInternal(true) },
-      { key: "external", label: "Extern öffnen (System-Browser)", glyph: "↗", run: openExternal },
+      { key: "internal", label: "Open internally (with login)", glyph: "▣", run: () => openInternal(false) },
+      { key: "incognito", label: "Open incognito (no login)", glyph: "◌", run: () => openInternal(true) },
+      { key: "external", label: "Open externally (system browser)", glyph: "↗", run: openExternal },
     ];
-    const modeLabels = { ask: "Fragen", internal: "Immer intern", external: "Immer extern" };
+    const modeLabels = { ask: "Ask", internal: "Always internal", external: "Always external" };
 
     return v_flex()
       .id("hw-link-chooser")
@@ -1496,7 +1496,7 @@ export default class HwViewer extends View {
           .map(text("meta"))
           .text_color(t.muted)
           .truncate()
-          .child(url || "Link öffnen"),
+          .child(url || "Open link"),
       )
       .children(
         actions.map((item, idx) =>
@@ -1533,7 +1533,7 @@ export default class HwViewer extends View {
           .map(text("meta"))
           .font_medium()
           .text_color(t.muted)
-          .child("Standard für Links"),
+          .child("Default for links"),
       )
       .child(
         h_flex()
@@ -1595,13 +1595,13 @@ export default class HwViewer extends View {
                 .map(text("title"))
                 .font_semibold()
                 .text_color(t.foreground)
-                .child("Browser & Vorschau"),
+                .child("Browser & preview"),
             )
             .child(
               div()
                 .map(text("meta"))
                 .text_color(t.muted)
-                .child("URL direkt öffnen, Datei wählen oder Link im Terminal anklicken."),
+                .child("Open a URL directly, pick a file or click a link in the terminal."),
             )
             .child(
               h_flex()
@@ -1634,7 +1634,7 @@ export default class HwViewer extends View {
                     .cursor_pointer()
                     .hover((s) => s.opacity(0.9))
                     .on_click((_e, evCx) => this.openUrlFromInput(evCx, { incognito: false }))
-                    .child("Öffnen"),
+                    .child("Open"),
                 )
                 .child(
                   h_flex()
@@ -1651,9 +1651,9 @@ export default class HwViewer extends View {
                     .map(text("body"))
                     .cursor_pointer()
                     .hover((s) => s.bg(t.selected))
-                    .tooltip("Ohne Login im Inkognito-Kontext öffnen")
+                    .tooltip("Open in incognito context (no login)")
                     .on_click((_e, evCx) => this.openUrlFromInput(evCx, { incognito: true }))
-                    .child("Inkognito"),
+                    .child("Incognito"),
                 ),
             )
             .when(Boolean(this.newUrlError), (el) =>

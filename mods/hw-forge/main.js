@@ -237,7 +237,7 @@ export default class HwForge extends View {
       ["-c", `curl -K - <<'__HW_CURL__'\n${stdinCfg}__HW_CURL__`],
       { on: machine ?? undefined, timeout: 15000 },
     );
-    if (res.code !== 0) throw new Error("Forgejo-Anfrage fehlgeschlagen.");
+    if (res.code !== 0) throw new Error("Forgejo request failed.");
     const text = String(res.stdout ?? "").trim();
     return text ? JSON.parse(text) : null;
   }
@@ -408,7 +408,7 @@ export default class HwForge extends View {
       this.forkItems = [];
       this.upstreamItems = [];
       if (hit.unmatchedHost) {
-        this.error = "Kein Forge-Provider für dieses Remote konfiguriert.";
+        this.error = "No Forge provider configured for this remote.";
       }
       return { hydrated: true, allFresh: Date.now() - hit.at < TARGET_CACHE_TTL_MS };
     }
@@ -489,7 +489,7 @@ export default class HwForge extends View {
         on: machine ?? undefined,
         timeout: 20000,
       });
-      if (res.code !== 0) throw new Error(`GitHub-Abfrage fehlgeschlagen (${target.fullName}).`);
+      if (res.code !== 0) throw new Error(`GitHub request failed (${target.fullName}).`);
       const json = JSON.parse(res.stdout || "[]");
       normalized =
         scope === "prs"
@@ -633,7 +633,7 @@ export default class HwForge extends View {
           this.items = [];
           this.loading = false;
           if (unmatchedHost) {
-            this.error = "Kein Forge-Provider für dieses Remote konfiguriert.";
+            this.error = "No Forge provider configured for this remote.";
           }
           innerCx.notify();
           return;
@@ -696,7 +696,7 @@ export default class HwForge extends View {
       } catch (err) {
         if (!this.alive || gen !== this.repoGen) return;
         this.loading = false;
-        this.error = String(err?.message || err || "Fehler beim Laden.");
+        this.error = String(err?.message || err || "Failed to load.");
         innerCx.notify();
       }
     });
@@ -1004,7 +1004,7 @@ export default class HwForge extends View {
                 .bg(t.hover)
                 .hover((s) => s.text_color(t.foreground))
                 .on_click((_e, evCx) => this.markRead(item, evCx))
-                .child("Gelesen"),
+                .child("Read"),
             ),
           ),
       );
@@ -1119,7 +1119,7 @@ export default class HwForge extends View {
         h_flex()
           .items_center()
           .gap(SPACE.xs)
-          .child(div().flex_1().map(text("title")).font_semibold().text_color(t.foreground).child("Forge-Host hinzufügen"))
+          .child(div().flex_1().map(text("title")).font_semibold().text_color(t.foreground).child("Add Forge host"))
           .child(
             pill("hw-forge-add-prov-fj", "Forgejo", this.addProvider === "forgejo", (_e, evCx) => {
               this.addProvider = "forgejo";
@@ -1180,12 +1180,12 @@ export default class HwForge extends View {
                 div()
                   .map(text("meta"))
                   .text_color(t.muted)
-                  .child(`Token einmalig: secret-tool store --label="Herdr Forgejo" service ${svcHint} account ${acctHint}`),
+                  .child(`Store the token once: secret-tool store --label="Herdr Forgejo" service ${svcHint} account ${acctHint}`),
               ),
           )
           .when(this.addAuthMode === "env", (eEl) =>
             eEl
-              .child(div().map(text("meta")).text_color(t.muted).child("Umgebungsvariable"))
+              .child(div().map(text("meta")).text_color(t.muted).child("Environment variable"))
               .child(inputBox(this.forgeEnvVarInput)),
           ),
       )
@@ -1211,7 +1211,7 @@ export default class HwForge extends View {
                 this.showAddForge = false;
                 evCx.notify();
               })
-              .child("Abbrechen"),
+              .child("Cancel"),
           )
           .child(
             div()
@@ -1228,7 +1228,7 @@ export default class HwForge extends View {
               .cursor_pointer()
               .hover((s) => s.opacity(0.9))
               .on_click((_e, evCx) => this.saveAddForge(evCx))
-              .child("Speichern"),
+              .child("Save"),
           ),
       );
   }
@@ -1305,14 +1305,14 @@ export default class HwForge extends View {
           .border_b_1()
           .border_color(t.border)
           .child(
-            modeBtn("hw-forge-mode-repo", "Dieses Repo", this.mode === "repo", (_e, evCx) => {
+            modeBtn("hw-forge-mode-repo", "This Repo", this.mode === "repo", (_e, evCx) => {
               this.mode = "repo";
               setShared(FORGE_MODE_KEY, "repo");
               this.refreshRepo(evCx);
             }),
           )
           .child(
-            modeBtn("hw-forge-mode-inbox", "Meine Inbox", this.mode === "inbox", (_e, evCx) => {
+            modeBtn("hw-forge-mode-inbox", "My inbox", this.mode === "inbox", (_e, evCx) => {
               this.mode = "inbox";
               setShared(FORGE_MODE_KEY, "inbox");
               this.refreshInbox(evCx);
@@ -1333,7 +1333,7 @@ export default class HwForge extends View {
               .text_color(this.showAddForge ? t.foreground : t.muted)
               .when(this.showAddForge, (el) => el.bg(t.selected))
               .hover((s) => s.bg(t.hover).text_color(t.foreground))
-              .tooltip("Forge-Host hinzufügen")
+              .tooltip("Add Forge host")
               .on_click((_e, evCx) => {
                 if (this.showAddForge) this.showAddForge = false;
                 else this.openAddForgeForm(this.unmatchedHost);
@@ -1411,13 +1411,13 @@ export default class HwForge extends View {
                 ),
               )
               .child(
-                modeBtn("hw-forge-in-prs", "Meine PRs", this.inboxTab === "prs", (_e, evCx) => {
+                modeBtn("hw-forge-in-prs", "My PRs", this.inboxTab === "prs", (_e, evCx) => {
                   this.inboxTab = "prs";
                   this.refreshInbox(evCx);
                 }),
               )
               .child(
-                modeBtn("hw-forge-in-issues", "Meine Issues", this.inboxTab === "issues", (_e, evCx) => {
+                modeBtn("hw-forge-in-issues", "My Issues", this.inboxTab === "issues", (_e, evCx) => {
                   this.inboxTab = "issues";
                   this.refreshInbox(evCx);
                 }),
@@ -1435,7 +1435,7 @@ export default class HwForge extends View {
                 .justify_center()
                 .rounded(RADIUS.md)
                 .text_color(this.markingAllRead ? t.dim : t.muted)
-                .accessibility_label("Alle gelesen")
+                .accessibility_label("Mark all read")
                 .when(!this.markingAllRead, (btn) =>
                   btn
                     .cursor_pointer()
@@ -1446,8 +1446,8 @@ export default class HwForge extends View {
                 )
                 .tooltip(
                   this.mode === "inbox"
-                    ? "Alle ungelesenen Notifications als gelesen markieren"
-                    : "Alle Notifications dieses Repos als gelesen markieren",
+                    ? "Mark all unread notifications as read"
+                    : "Mark all notifications of this Repo as read",
                 )
                 .child(
                   this.markingAllRead
@@ -1469,7 +1469,7 @@ export default class HwForge extends View {
             .border_b_1()
             .border_color(t.border)
             .child(
-              modeBtn("hw-forge-scope-all", "Alle", this.forkScope === "all", (_e, evCx) => {
+              modeBtn("hw-forge-scope-all", "All", this.forkScope === "all", (_e, evCx) => {
                 this.forkScope = "all";
                 evCx.notify();
               }),
@@ -1515,7 +1515,7 @@ export default class HwForge extends View {
                       this.openAddForgeForm(this.unmatchedHost);
                       evCx.notify();
                     })
-                    .child(`„${this.unmatchedHost}“ hinzufügen`),
+                    .child(`Add “${this.unmatchedHost}”`),
                 ),
               ),
             ),
@@ -1533,10 +1533,10 @@ export default class HwForge extends View {
           .mode("hover")
           .track_scroll(this.scroll)
           .when(this.loading && filteredList.length === 0, (el) =>
-            el.child(div().map(text("meta")).text_color(t.dim).child("Lade…")),
+            el.child(div().map(text("meta")).text_color(t.dim).child("Loading…")),
           )
           .when(!this.loading && filteredList.length === 0 && !this.error, (el) =>
-            el.child(div().map(text("meta")).text_color(t.dim).child("Keine Einträge.")),
+            el.child(div().map(text("meta")).text_color(t.dim).child("No entries.")),
           )
           .children(filteredList.map((item) => this.renderItemRow(t, item, isNotifView, cx))),
       );

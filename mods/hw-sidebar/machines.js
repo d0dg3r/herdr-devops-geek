@@ -7,14 +7,14 @@ export const MACHINE_COLORS_KEY = "hw.machineColors";
  * intentionally distinct from pure signal red (blocked) and traffic-light green (done).
  */
 export const MACHINE_PALETTE = [
-  { id: "blue", label: "Blau", hex: "#3b82f6" },
-  { id: "teal", label: "Petrol", hex: "#0d9488" },
-  { id: "violet", label: "Violett", hex: "#8b5cf6" },
-  { id: "copper", label: "Kupfer", hex: "#d97706" },
-  { id: "rose", label: "Beere", hex: "#db2777" },
-  { id: "sky", label: "Himmel", hex: "#0284c7" },
+  { id: "blue", label: "Blue", hex: "#3b82f6" },
+  { id: "teal", label: "Teal", hex: "#0d9488" },
+  { id: "violet", label: "Violet", hex: "#8b5cf6" },
+  { id: "copper", label: "Copper", hex: "#d97706" },
+  { id: "rose", label: "Berry", hex: "#db2777" },
+  { id: "sky", label: "Sky", hex: "#0284c7" },
   { id: "indigo", label: "Indigo", hex: "#6366f1" },
-  { id: "slate", label: "Schiefer", hex: "#64748b" },
+  { id: "slate", label: "Slate", hex: "#64748b" },
 ];
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;

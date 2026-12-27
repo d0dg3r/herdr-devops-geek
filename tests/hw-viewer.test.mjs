@@ -94,9 +94,9 @@ describe("hw-viewer tab state machine", () => {
     assert.equal(VIEWER_LINK_MODE_KEY, "hw.viewer.linkMode");
     assert.deepEqual(LINK_MODES, ["ask", "internal", "external"]);
     assert.deepEqual(LINK_MODE_LABELS, {
-      ask: "Links: Fragen",
-      internal: "Links: Intern",
-      external: "Links: Extern",
+      ask: "Links: Ask",
+      internal: "Links: Internal",
+      external: "Links: External",
     });
 
     assert.equal(parseLinkMode(undefined), "ask");

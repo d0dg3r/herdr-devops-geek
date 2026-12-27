@@ -26,7 +26,11 @@ import {
   filterCoreMachines,
   findAgentlessSpaces,
   findNode,
+  agentTitle,
   formatAge,
+  middleTruncate,
+  nameCharBudget,
+  namedTabLabel,
   formatHomePath,
   formatShortcut,
   groupSpacesByMachine,
@@ -747,7 +751,7 @@ describe("hw-sidebar AKTIV stable ordering, pinning, and manual reorder", () => 
   it("parses, cycles, pins, moves, detects customization, and resets aktivOrder", () => {
     assert.equal(AKTIV_ORDER_KEY, "hw.sidebar.aktivOrder");
     assert.deepEqual(AKTIV_SORT_MODES, ["manual", "name", "status"]);
-    assert.deepEqual(AKTIV_SORT_LABELS, { manual: "Manuell", name: "A–Z", status: "Status" });
+    assert.deepEqual(AKTIV_SORT_LABELS, { manual: "Manual", name: "A–Z", status: "Status" });
 
     assert.deepEqual(parseAktivOrder(null), { mode: "manual", pinned: [], order: [] });
     assert.deepEqual(
@@ -915,5 +919,56 @@ describe("hw-sidebar AKTIV stable ordering, pinning, and manual reorder", () => 
       entries[0].agents.map((e) => e.agent.address),
       ["a-tab3-pinned", "a-tab0-idle", "a-tab1-working", "a-tab2-blocked"],
     );
+  });
+});
+
+describe("hw-sidebar agent titles", () => {
+  const grok = { name: "Grok" };
+
+  it("treats a tab named after its position as unnamed", () => {
+    assert.equal(namedTabLabel({ tab_name: "2", tab_index: 2 }), null);
+    assert.equal(namedTabLabel({ tab_name: "review", tab_index: 2 }), "review");
+    assert.equal(namedTabLabel({ tab_name: "  ", tab_index: 1 }), null);
+  });
+
+  it("shows the agent program instead of a bare tab number", () => {
+    assert.equal(agentTitle({ tab_name: "1", tab_index: 1, program: grok, title: "zsh" }), "Grok");
+  });
+
+  it("keeps given pane and tab names", () => {
+    assert.equal(agentTitle({ tab_name: "review", tab_index: 1, program: grok }), "review");
+    assert.equal(
+      agentTitle({ pane_name: "api", tab_name: "review", tab_index: 1, program: grok }),
+      "api",
+    );
+  });
+
+  it("falls back to title and address", () => {
+    assert.equal(agentTitle({ tab_name: "3", tab_index: 3, title: "shell" }), "shell");
+    assert.equal(agentTitle({ address: "t1f" }), "t1f");
+  });
+});
+
+describe("hw-sidebar middle truncation", () => {
+  it("leaves names that fit untouched", () => {
+    assert.equal(middleTruncate("herdr", 10), "herdr");
+  });
+
+  it("keeps start and end of long names", () => {
+    const out = middleTruncate("herdr-devops-geek-ui-polish", 12);
+    assert.equal(Array.from(out).length, 12);
+    assert.ok(out.startsWith("herdr-"));
+    assert.ok(out.endsWith("olish"));
+    assert.ok(out.includes("…"));
+  });
+
+  it("ignores budgets too small to be useful", () => {
+    assert.equal(middleTruncate("herdr-devops-geek", 3), "herdr-devops-geek");
+  });
+
+  it("derives a character budget from pixels", () => {
+    assert.equal(nameCharBudget(0), 0);
+    assert.equal(nameCharBudget(20), 8);
+    assert.equal(nameCharBudget(144), 20);
   });
 });
