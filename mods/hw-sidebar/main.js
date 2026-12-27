@@ -75,6 +75,7 @@ import {
   toggleSubfolderFold,
   unlinkDiscoveryRoot,
 } from "./discovery.js";
+import { filterFolderSections, filterUnifiedView, parseNameFilter } from "./filter.js";
 import {
   MACHINE_COLORS_KEY,
   MACHINE_PALETTE,
@@ -352,6 +353,23 @@ export default class HwSidebar extends View {
           return input;
         })
       : [];
+    this.nameFilter = "";
+    this.nameFilterFocused = false;
+    this.nameFilterInput = !this.menu && this.part === "spaces"
+      ? InputState.new({ placeholder: "Filter by name…" })
+      : null;
+    this.nameFilterInput?.on("change", (_e, changeCx) => {
+      this.nameFilter = this.nameFilterInput.value();
+      changeCx.notify();
+    });
+    this.nameFilterInput?.on("focus", (_e, focusCx) => {
+      this.nameFilterFocused = true;
+      focusCx.notify();
+    });
+    this.nameFilterInput?.on("blur", (_e, blurCx) => {
+      this.nameFilterFocused = false;
+      blurCx.notify();
+    });
     this.scroll = ScrollHandle.new();
     this.menuAt = 0;
     this.lastQueueEnabled = null;
@@ -476,6 +494,8 @@ export default class HwSidebar extends View {
     for (const input of [...Object.values(this.answerInputs ?? {}), ...(this.freeAnswerInputs ?? [])]) {
       input?.release?.();
     }
+    this.nameFilterInput?.release?.();
+    this.nameFilterInput = null;
     this.answerInputs = {};
     this.freeAnswerInputs = [];
   }
@@ -2840,7 +2860,9 @@ export default class HwSidebar extends View {
     return [header, ...dragBanner, ...cards, div().h(1).my(SPACE.sm).mx(SPACE.xs).flex_none().bg(t.border)];
   }
 
-  renderMachineGroup(t, group, { narrow, showHeaders, markMode, colors, agentsBySpace, now, foldersState, allAgents, machineColors, colorsEnabled, homeDir = null, hideNestedAgents = false }) {
+  renderMachineGroup(t, group, { narrow, showHeaders, markMode, colors, agentsBySpace, now, foldersState, allAgents, machineColors, colorsEnabled, homeDir = null, hideNestedAgents = false, nameFilter = "" }) {
+    const filtering = parseNameFilter(nameFilter).length > 0;
+    if (filtering) group = { ...group, folded: false };
     const mColor = resolveMachineColor(group.name, machineColors, { enabled: colorsEnabled, themeColors: t });
     const stats = this.machineTelemetry[group.key] ?? null;
     const head = h_flex()
@@ -2920,7 +2942,7 @@ export default class HwSidebar extends View {
       );
 
     const spaceItems = [];
-    if (!group.folded && !narrow && stats) {
+    if (!group.folded && !narrow && stats && !filtering) {
       const bar = this.renderMachineTelemetryBar(t, group.key, stats);
       if (bar) spaceItems.push(bar);
     }
@@ -2928,13 +2950,17 @@ export default class HwSidebar extends View {
       const baseSections = buildFolderSections(foldersState, group.spaces, allAgents, {
         machine: group.name,
       });
-      const sections = mergeDiscoveredIntoFolders({
-        folderSections: baseSections,
-        discoveryConfig: this.readDiscoveryConfig(),
-        scanCache: this.discoveryCache,
-        spaces: group.spaces,
-        narrow,
-      });
+      const sections = filterFolderSections(
+        mergeDiscoveredIntoFolders({
+          folderSections: baseSections,
+          discoveryConfig: this.readDiscoveryConfig(),
+          scanCache: this.discoveryCache,
+          spaces: group.spaces,
+          narrow,
+        }),
+        nameFilter,
+      );
+      if (filtering && sections.entries.length === 0) return [];
       const pushConsolidated = (item, insideFolder, indent = null) => {
         const mark = spaceMark(item.space, {
           mode: markMode,
@@ -2987,7 +3013,7 @@ export default class HwSidebar extends View {
                 rootPath: folder.discoveryRoot.path,
                 consolidatedSpaces: consolidatedFolder,
                 discoveredRepos: folder.discoveredRepos ?? [],
-                foldedSubfolders: readFoldedSubfolders(),
+                foldedSubfolders: filtering ? [] : readFoldedSubfolders(),
               });
               for (const item of grouped.directSpaces) {
                 pushConsolidated(item, true, 22);
@@ -3184,6 +3210,64 @@ export default class HwSidebar extends View {
     return [head, ...agentRows];
   }
 
+  clearNameFilter(cx) {
+    this.nameFilter = "";
+    this.nameFilterInput?.set_value("");
+    cx.notify();
+  }
+
+  renderNameFilter(t) {
+    const hasQuery = this.nameFilter.length > 0;
+    return h_flex()
+      .id("hw-name-filter")
+      .mx(SPACE.md)
+      .mb(SPACE.xs)
+      .h(ROW.md)
+      .flex_none()
+      .items_center()
+      .gap(SPACE.sm)
+      .px(SPACE.md)
+      .rounded(RADIUS.md)
+      .border_1()
+      .border_color(this.nameFilterFocused ? t.accent : t.input)
+      .bg(t.background)
+      .on_mouse_down("left", (_e, cx) => {
+        cx.stop_propagation();
+        this.nameFilterInput?.focus();
+      })
+      .on_key_down((e, cx) => {
+        if (e.key === "escape" && hasQuery) {
+          this.clearNameFilter(cx);
+          cx.stop_propagation();
+        }
+      })
+      .child(icon("search", ICON.sm).text_color(t.muted))
+      .child(
+        div()
+          .flex_1()
+          .min_w(0)
+          .child(Input.new(this.nameFilterInput).w_full().map(text("body")).text_color(t.foreground)),
+      )
+      .when(hasQuery, (el) =>
+        el.child(
+          h_flex()
+            .id("hw-name-filter-clear")
+            .size(ROW.sm)
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .rounded(RADIUS.sm)
+            .text_color(t.muted)
+            .hover((s) => s.bg(t.hover).text_color(t.foreground))
+            .cursor_pointer()
+            .tooltip("Clear filter (Esc)")
+            .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+            .on_click((_e, cx) => this.clearNameFilter(cx))
+            .child(icon("x", ICON.sm)),
+        ),
+      );
+  }
+
   renderSpaces(t, narrow, opts, allSpaces, allAgents, allTerminals, now, foldersState, cx) {
     this.ensureDiscoveryRootsScanned(cx);
     const homeDir = safeHome();
@@ -3215,11 +3299,13 @@ export default class HwSidebar extends View {
     const sidebarView = shared(SIDEBAR_VIEW_KEY) === "repos" ? "repos" : "machines";
 
     const allPanes = panes();
+    const nameFilter = narrow ? "" : this.nameFilter;
+    const filtering = parseNameFilter(nameFilter).length > 0;
     let children;
     if (sidebarView === "repos" && !narrow) {
       if (cx) this.ensureManualRemotes(allSpaces, allAgents, allPanes, cx);
       const aktivOrder = embedAgents ? this.readAktivOrder() : null;
-      const unified = buildUnifiedRepoView({
+      const fullView = buildUnifiedRepoView({
         spaces: allSpaces,
         agents: allAgents,
         terminals: allTerminals,
@@ -3236,15 +3322,16 @@ export default class HwSidebar extends View {
         now,
         aktivOrder,
       });
+      const unified = filterUnifiedView(fullView, nameFilter);
       const expandedFolders = new Set(readUnifiedExpandedFolders());
-      const foldedSubfolders = new Set(readFoldedSubfolders());
-      const aktivItems = embedAgents
+      const foldedSubfolders = new Set(filtering ? [] : readFoldedSubfolders());
+      const aktivItems = embedAgents && !filtering
         ? this.renderActiveCockpitSection(t, unified.activeEntries, cx, aktivOrder)
         : [];
       children = [...aktivItems];
 
       for (const fg of unified.folders) {
-        const isExpanded = expandedFolders.has(fg.key);
+        const isExpanded = filtering || expandedFolders.has(fg.key);
         const statusIndicator = !isExpanded ? folderStatusDot(t, fg.status, DOT.md) : null;
         children.push(
           h_flex()
@@ -3365,7 +3452,7 @@ export default class HwSidebar extends View {
         }
       }
     } else {
-      const showAktiv = !narrow && embedAgents;
+      const showAktiv = !narrow && embedAgents && !filtering;
       const aktivOrder = showAktiv ? this.readAktivOrder() : null;
       const aktivItems = showAktiv
         ? this.renderActiveCockpitSection(
@@ -3401,9 +3488,20 @@ export default class HwSidebar extends View {
           colorsEnabled,
           homeDir,
           hideNestedAgents: showAktiv,
+          nameFilter,
         }),
       );
       children = [...aktivItems, ...machineItems];
+    }
+    if (filtering && children.length === 0) {
+      children.push(
+        div()
+          .px(SPACE.md)
+          .py(SPACE.sm)
+          .map(text("meta"))
+          .text_color(t.muted)
+          .child(`No space or repo matches “${nameFilter.trim()}”`),
+      );
     }
 
     const activeMachine = normalizeMachine(allSpaces.find((s) => s.active)?.machine);
@@ -3456,6 +3554,7 @@ export default class HwSidebar extends View {
           .when(narrow, (el) => el.justify_center().px(0))
           .child(headerActions),
       )
+      .when(!narrow && Boolean(this.nameFilterInput), (el) => el.child(this.renderNameFilter(t)))
       .child(
         v_flex()
           .id("hw-spaces-scroll")
