@@ -17,6 +17,11 @@ const KEY_HINT = "(esc|enter|tab|shift\\+tab|[a-z0-9])";
 const NUMBERED = new RegExp(`^${MARKER}(\\d{1,2})[.)]\\s+(.+)$`, "iu");
 const TRAILING_HINT = new RegExp(`\\s*\\(${KEY_HINT}(?:\\s+or\\s+[a-z0-9]+)?\\)\\s*$`, "iu");
 const HINTED = new RegExp(`^${MARKER}(.+?)\\s*\\(${KEY_HINT}(?:\\s+or\\s+[a-z0-9]+)?\\)$`, "iu");
+const RADIO = new RegExp(`^${MARKER}([0-9a-z])\\s+[(\\[][\\s○●◉◯•*xX✓✔]?[)\\]]\\s+(.+)$`, "u");
+const KEY_COLUMN = new RegExp(`^${MARKER}(.+?)\\s{3,}([a-z0-9])$`, "iu");
+const LEADING_SIDE = new RegExp(`^\\s*[${SIDE_CHARS}]`, "u");
+// The row that asks for a typed answer; the text field covers it.
+const FREE_TEXT_ROW = /^type (?:your answer|something)\b/i;
 const FOOTER_KEY = /^(?:enter|esc|tab|shift|ctrl|alt|cmd|option|space|return|backspace|\^|↑|↓|←|→|⏎)/i;
 const FOOTER_SENTENCE = /^(?:press|use|hit)\s.*\bto\s+(?:confirm|cancel|select|navigate|submit)\b/i;
 const HINTED_MAX_LEN = 60;
@@ -65,9 +70,10 @@ function classifyLine(raw) {
   const line = String(raw ?? "").replace(/\t/g, " ");
   if (SIDES_ONLY.test(line)) return { kind: "blank" };
   if (RULE_ONLY.test(line)) return { kind: "rule" };
-  const text = line.replace(BOX_EDGES, "").replace(/\s{2,}/g, " ").trim();
+  const wide = line.replace(BOX_EDGES, "").trim();
+  const text = wide.replace(/\s{2,}/g, " ");
   if (PROMPT_ONLY.test(text)) return { kind: "blank" };
-  return text ? { kind: "text", text } : { kind: "rule" };
+  return text ? { kind: "text", text, wide, side: LEADING_SIDE.test(line) } : { kind: "rule" };
 }
 
 function isFooter(text) {
@@ -78,7 +84,7 @@ function isFooter(text) {
   return keyed >= Math.ceil(segments.length / 2);
 }
 
-function parseOption(text) {
+function parseOption({ text, wide }) {
   const numbered = text.match(NUMBERED);
   if (numbered) {
     const body = numbered[2];
@@ -89,10 +95,19 @@ function parseOption(text) {
       key: hint ? hint[1].toLowerCase() : numbered[1],
     };
   }
+  const radio = text.match(RADIO);
+  if (radio) {
+    const key = radio[1].toLowerCase();
+    return { number: /^\d$/.test(key) ? Number(key) : null, label: radio[2].trim(), key };
+  }
   if (text.length > HINTED_MAX_LEN) return null;
   const hinted = text.match(HINTED);
   if (hinted && hinted[1].trim()) {
     return { number: null, label: hinted[1].trim(), key: hinted[2].toLowerCase() };
+  }
+  const column = wide.match(KEY_COLUMN);
+  if (column && column[1].trim()) {
+    return { number: null, label: column[1].trim(), key: column[2].toLowerCase() };
   }
   return null;
 }
@@ -106,7 +121,7 @@ function findOptionRun(lines) {
     run = [];
   };
   lines.forEach((line, index) => {
-    const option = line.kind === "text" ? parseOption(line.text) : null;
+    const option = line.kind === "text" ? parseOption(line) : null;
     if (option) run.push({ index, option });
     else close();
   });
@@ -114,9 +129,13 @@ function findOptionRun(lines) {
   return best;
 }
 
-/** Up to QUESTION_MAX_LINES text lines ending at `start`, stopping at the box border above them. */
+/**
+ * Up to QUESTION_MAX_LINES text lines ending at `start`, stopping at the box border above them or
+ * where a box with only a left edge ends.
+ */
 function collectAbove(lines, start) {
   const picked = [];
+  let side = null;
   for (let i = start; i >= 0 && picked.length < QUESTION_MAX_LINES; i -= 1) {
     const line = lines[i];
     if (line.kind === "rule") {
@@ -124,6 +143,8 @@ function collectAbove(lines, start) {
       continue;
     }
     if (line.kind !== "text" || isFooter(line.text)) continue;
+    if (side === null) side = line.side;
+    else if (line.side !== side) break;
     picked.unshift(line.text);
   }
   return picked;
@@ -147,7 +168,7 @@ export function parseQuestionScreen(screenText) {
   const options = run
     .map((r) => r.option)
     .filter((o) => {
-      if (seen.has(o.key)) return false;
+      if (seen.has(o.key) || FREE_TEXT_ROW.test(o.label)) return false;
       seen.add(o.key);
       return true;
     });

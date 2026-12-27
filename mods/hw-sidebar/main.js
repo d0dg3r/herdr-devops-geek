@@ -973,8 +973,10 @@ export default class HwSidebar extends View {
           )
         : [div().map(text("meta")).text_color(t.muted).child("Open the agent to see what it asks.")];
 
+    // The Aktiv card selects its space on mouse up, which would take focus from the answer field.
     return v_flex()
       .id(`hw-question-${address}`)
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
       .flex_none()
       .ml(indent)
       .mb(SPACE.xs)
@@ -1014,8 +1016,13 @@ export default class HwSidebar extends View {
             el
               .child(
                 div()
+                  .id(`hw-question-input-${address}`)
                   .flex_1()
                   .min_w(0)
+                  .on_mouse_down("left", (_e, cx) => {
+                    cx.stop_propagation();
+                    input.focus();
+                  })
                   .child(
                     Input.new(input)
                       .w_full()

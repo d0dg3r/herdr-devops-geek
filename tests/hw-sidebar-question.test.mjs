@@ -47,7 +47,56 @@ const CURSOR_APPROVAL = [
   "    Skip (esc or n)",
 ].join("\n");
 
+const GROK_QUESTION = [
+  "  /t/h/home/demo-app                     81k / 256k │ [Dashboard]",
+  "     ❯ Use the AskQuestion tool right now to ask me     2:25 PM",
+  "     ◆ Ask Which color?",
+  "   ◆ Waiting for answers: Which color?…        6.4s ⇣81.5k [stop]",
+  "  ┃",
+  "  ┃  Which color?",
+  "  ┃",
+  "  ┃",
+  "  ┃  1 (○) Red",
+  "  ┃  2 (●) Green",
+  "  ┃  3 (○) Blue",
+  "  ┃  z (○) Type your answer here",
+  "  ┃",
+  "  ┃  ↑/↓ navigate · y copy                       Enter:submit",
+  "  ┃",
+  "  Tab:next answer  │  Esc:scrollback                    [unified]",
+].join("\n");
+
+const GROK_TRUST = [
+  "           Do you trust the contents of this directory?",
+  "                    /tmp/demo-app",
+  "     Grok Build may run or modify contents in this directory,",
+  "                      posing security risks.",
+  "                   Yes, proceed                 y",
+  "                   No, quit                     n",
+  "                                     Grok Build  2.0.25 [unified]",
+].join("\n");
+
 describe("hw-sidebar question parsing", () => {
+  it("reads a Grok question: only the boxed text, radio options, no free-text row", () => {
+    assert.deepEqual(parseQuestionScreen(GROK_QUESTION), {
+      lines: ["Which color?"],
+      options: [
+        { number: 1, label: "Red", key: "1" },
+        { number: 2, label: "Green", key: "2" },
+        { number: 3, label: "Blue", key: "3" },
+      ],
+    });
+  });
+
+  it("reads options whose key sits in a column to their right (Grok trust dialog)", () => {
+    const parsed = parseQuestionScreen(GROK_TRUST);
+    assert.deepEqual(parsed.options, [
+      { number: null, label: "Yes, proceed", key: "y" },
+      { number: null, label: "No, quit", key: "n" },
+    ]);
+    assert.equal(parsed.lines.at(-1), "posing security risks.");
+  });
+
   it("reads a Claude Code permission dialog: question above, numbered options with keys", () => {
     const q = parseQuestionScreen(CLAUDE_PERMISSION);
     assert.deepEqual(q.lines, ["Bash command", "rm -rf build", "Remove the old build output", "Do you want to proceed?"]);
