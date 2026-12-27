@@ -41,7 +41,10 @@ if [[ ${#test_files[@]} -eq 0 ]]; then
   exit 1
 fi
 
-printf '== node --test (%d Dateien) ==\n' "${#test_files[@]}"
+printf '== Style-Tokens (ADR 0004) ==\n'
+"$SCRIPT_DIR/sync-style.sh" --check
+
+printf '\n== node --test (%d Dateien) ==\n' "${#test_files[@]}"
 node --test "${test_files[@]}"
 
 # Sammelt alle vorhandenen Eigen-Mods (mods/hw-* Verzeichnisse).

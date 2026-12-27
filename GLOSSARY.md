@@ -65,3 +65,9 @@ _Avoid_: Built-in-Plugin, System-View
 **Hub View**:
 Eine optionale Ansicht aus einem externen Cockpit-Paket, die den lokalen Cockpit-Hub voraussetzt und bei dessen Fehlen sauber ausgeblendet oder übersprungen wird.
 _Avoid_: Cockpit-App, Backend-Plugin
+
+### Gestaltung
+
+**Style-Token**:
+Ein benannter Gestaltungswert (Schriftstufe, Icon-Größe, Zeilenhöhe, Abstand, Radius) aus `style/tokens.js`, den jedes `hw-*`-Mod über seine identische Kopie `style.js` statt einer freien Pixelzahl verwendet.
+_Avoid_: Design-Variable, Magic Number, Theme-Farbe
