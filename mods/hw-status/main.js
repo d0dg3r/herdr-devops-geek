@@ -31,6 +31,7 @@ import {
   resolveStatusContext,
   statusPanelToggleCommands,
 } from "./model.js";
+import { DOT, FONT, ICON, RADIUS, ROW, SPACE, text } from "./style.js";
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 
@@ -92,17 +93,17 @@ export default class StatusBar extends View {
   renderBadge(id, count, color, label, t) {
     return h_flex()
       .id(id)
-      .h(18)
-      .px(5)
-      .gap(4)
+      .h(ROW.xs)
+      .px(SPACE.sm)
+      .gap(SPACE.xs)
       .flex_none()
       .items_center()
-      .rounded(5)
+      .rounded(RADIUS.sm)
       .bg(count > 0 ? alphaHex(color, "26") : t.chrome)
       .text_color(count > 0 ? color : t.dim)
-      .text_size(10.5)
+      .map(text("caption"))
       .font_medium()
-      .child(div().size(6).rounded(3).flex_none().bg(count > 0 ? color : t.dim))
+      .child(div().size(DOT.sm).rounded_full().flex_none().bg(count > 0 ? color : t.dim))
       .child(div().child(`${count} ${label}`));
   }
 
@@ -140,14 +141,14 @@ export default class StatusBar extends View {
       const tip = item.hub ? `Toggle ${item.label} (Hub View)` : `Toggle ${item.label}`;
       return h_flex()
         .id(`status-panel-${item.id}`)
-        .h(20)
-        .px(6)
-        .gap(4)
+        .h(ROW.sm)
+        .px(SPACE.sm)
+        .gap(SPACE.xs)
         .flex_none()
         .items_center()
-        .rounded(5)
+        .rounded(RADIUS.md)
         .cursor_pointer()
-        .text_size(11)
+        .map(text("meta"))
         .accessibility_label(tip)
         .tooltip(tip)
         .text_color(on ? t.foreground : t.muted)
@@ -157,7 +158,7 @@ export default class StatusBar extends View {
         .on_click(() => runAll(statusPanelToggleCommands(layout(), item.id)))
         .child(div().child(item.label))
         .when(item.hub, (el) =>
-          el.child(div().size(4).rounded(2).flex_none().bg(on ? t.accent : t.dim)),
+          el.child(div().size(DOT.sm).rounded_full().flex_none().bg(on ? t.accent : t.dim)),
         );
     };
 
@@ -169,14 +170,14 @@ export default class StatusBar extends View {
     return h_flex()
       .id("hw-status")
       .w_full()
-      .h(28)
-      .px(8)
-      .gap(8)
+      .h(ROW.lg)
+      .px(SPACE.md)
+      .gap(SPACE.md)
       .items_center()
       .bg(t.chrome)
       .border_t_1()
       .border_color(t.border)
-      .text_size(11)
+      .map(text("meta"))
       .text_color(t.muted)
       // Left: machine indicator, active space, git branch
       .child(
@@ -184,23 +185,23 @@ export default class StatusBar extends View {
           .id("status-context")
           .flex_1()
           .min_w(0)
-          .gap(8)
+          .gap(SPACE.md)
           .items_center()
           .child(
             h_flex()
               .id("status-machine")
-              .h(20)
-              .px(machineColor ? 6 : 2)
-              .gap(4)
+              .h(ROW.sm)
+              .px(machineColor ? SPACE.sm : SPACE.xxs)
+              .gap(SPACE.xs)
               .flex_none()
               .items_center()
-              .rounded(5)
+              .rounded(RADIUS.md)
               .when(Boolean(machineColor), (el) => el.bg(alphaHex(machineColor, "22")))
               .text_color(machineColor ?? (ctx.isRemote ? t.accent : t.muted))
               .when(Boolean(machineColor), (el) =>
-                el.child(div().size(6).rounded_full().flex_none().bg(machineColor)),
+                el.child(div().size(DOT.sm).rounded_full().flex_none().bg(machineColor)),
               )
-              .child(svg(machineIcon).size(12).flex_none())
+              .child(svg(machineIcon).size(ICON.sm).flex_none())
               .child(div().font_medium().child(ctx.machineLabel)),
           )
           .when(Boolean(ctx.spaceName), (el) =>
@@ -218,10 +219,10 @@ export default class StatusBar extends View {
               h_flex()
                 .id("status-branch")
                 .min_w(0)
-                .gap(4)
+                .gap(SPACE.xs)
                 .items_center()
                 .text_color(t.muted)
-                .child(svg("mods/workspace-chrome/git-branch.svg").size(12).flex_none())
+                .child(svg("mods/workspace-chrome/git-branch.svg").size(ICON.sm).flex_none())
                 .child(div().min_w(0).truncate().child(ctx.branch)),
             ),
           ),
@@ -231,16 +232,16 @@ export default class StatusBar extends View {
         el.child(
           h_flex()
             .id("status-sessions-restore")
-            .h(18)
-            .px(5)
-            .gap(4)
+            .h(ROW.sm)
+            .px(SPACE.sm)
+            .gap(SPACE.xs)
             .flex_none()
             .items_center()
-            .rounded(5)
+            .rounded(RADIUS.md)
             .cursor_pointer()
             .bg(alphaHex(t.working, "26"))
             .text_color(t.working)
-            .text_size(10.5)
+            .map(text("caption"))
             .font_medium()
             .tooltip("Frühere Agent-Sessions wiederaufnehmen")
             .on_mouse_down("left", stop)
@@ -260,16 +261,17 @@ export default class StatusBar extends View {
         return el.child(
           h_flex()
             .id("status-quota")
-            .h(18)
-            .px(5)
+            .h(ROW.sm)
+            .px(SPACE.sm)
             .flex_none()
             .items_center()
-            .rounded(5)
+            .rounded(RADIUS.md)
             .cursor_pointer()
             .bg(quotaChip.severity === "ok" ? t.hover : alphaHex(qColor, "26"))
             .text_color(qColor)
-            .text_size(10.5)
+            .map(text("caption"))
             .font_medium()
+            .font_family(FONT.mono)
             .tooltip("Agent Quotas & Budgets öffnen")
             .on_mouse_down("left", stop)
             .on_click(() => run("hw-quota.toggle"))
@@ -280,33 +282,33 @@ export default class StatusBar extends View {
         el.child(
           h_flex()
             .id("status-forge-unread")
-            .h(18)
-            .px(5)
-            .gap(4)
+            .h(ROW.sm)
+            .px(SPACE.sm)
+            .gap(SPACE.xs)
             .flex_none()
             .items_center()
-            .rounded(5)
+            .rounded(RADIUS.md)
             .cursor_pointer()
             .bg(alphaHex(t.accent, "26"))
             .text_color(t.accent)
-            .text_size(10.5)
+            .map(text("caption"))
             .font_medium()
             .tooltip("Ungelesene Forge-Benachrichtigungen öffnen")
             .on_mouse_down("left", stop)
             .on_click(() => run("hw-forge.open-inbox"))
-            .child(svg("mods/workspace-chrome/git-compare.svg").size(11).flex_none())
+            .child(svg("mods/workspace-chrome/git-compare.svg").size(ICON.sm).flex_none())
             .child(div().child(String(forgeUnread))),
         ),
       )
       .child(
         h_flex()
           .id("status-attention")
-          .h(20)
-          .px(3)
-          .gap(4)
+          .h(ROW.sm)
+          .px(SPACE.xs)
+          .gap(SPACE.xs)
           .flex_none()
           .items_center()
-          .rounded(6)
+          .rounded(RADIUS.md)
           .cursor_pointer()
           .accessibility_label(attentionTip)
           .tooltip(attentionTip)
@@ -317,12 +319,12 @@ export default class StatusBar extends View {
           .child(this.renderBadge("status-done", attention.done, t.done, "done", t))
           .child(this.renderBadge("status-working", attention.working, t.working, "working", t)),
       )
-      .child(div().w(1).h(14).flex_none().bg(t.border))
+      .child(div().w(1).h(ICON.sm).flex_none().bg(t.border))
       // Right: synchronized panel toggles
       .child(
         h_flex()
           .id("status-panels")
-          .gap(2)
+          .gap(SPACE.xxs)
           .flex_none()
           .items_center()
           .children(panelItems.map(panelToggle)),

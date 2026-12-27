@@ -22,6 +22,7 @@ import {
   resolveSearchTarget,
   toggleSearchCommands,
 } from "./model.js";
+import { ICON, RADIUS, ROW, SPACE, text } from "./style.js";
 
 const DEBOUNCE_MS = 180;
 const COPY_FEEDBACK_MS = 1400;
@@ -233,15 +234,16 @@ export default class ProjectSearch extends View {
   renderToggle(id, label, active, tip, t, onClick) {
     return div()
       .id(id)
-      .h(22)
-      .px(6)
+      .h(ROW.sm)
+      .min_w(ROW.sm)
+      .px(SPACE.sm)
       .flex_none()
       .flex()
       .items_center()
       .justify_center()
-      .rounded(5)
+      .rounded(RADIUS.md)
       .cursor_pointer()
-      .text_size(11)
+      .map(text("body"))
       .font_medium()
       .border_1()
       .border_color(active ? t.accent : t.border)
@@ -275,14 +277,14 @@ export default class ProjectSearch extends View {
       return v_flex()
         .id(`search-group-${group.file}`)
         .w_full()
-        .gap(1)
+        .gap(SPACE.xxs)
         .child(
           h_flex()
             .id(`search-file-${group.file}`)
             .w_full()
-            .h(24)
-            .px(8)
-            .gap(6)
+            .h(ROW.sm)
+            .px(SPACE.md)
+            .gap(SPACE.sm)
             .items_center()
             .cursor_pointer()
             .bg(t.chrome)
@@ -294,7 +296,7 @@ export default class ProjectSearch extends View {
                   ? "mods/workspace-chrome/chevron-right.svg"
                   : "mods/workspace-chrome/chevron-down.svg",
               )
-                .size(12)
+                .size(ICON.sm)
                 .flex_none()
                 .text_color(t.muted),
             )
@@ -303,7 +305,7 @@ export default class ProjectSearch extends View {
                 .flex_1()
                 .min_w(0)
                 .truncate()
-                .text_size(11.5)
+                .map(text("meta"))
                 .font_medium()
                 .text_color(t.foreground)
                 .child(group.file),
@@ -311,11 +313,11 @@ export default class ProjectSearch extends View {
             .child(
               div()
                 .flex_none()
-                .px(5)
-                .py(1)
-                .rounded(4)
+                .px(SPACE.sm)
+                .py(SPACE.xxs)
+                .rounded(RADIUS.sm)
                 .bg(t.selected)
-                .text_size(10)
+                .map(text("caption"))
                 .text_color(t.muted)
                 .child(String(group.matches.length)),
             ),
@@ -335,16 +337,16 @@ export default class ProjectSearch extends View {
                 .child(
                   h_flex()
                     .w_full()
-                    .px(10)
-                    .py(3)
-                    .gap(8)
+                    .px(SPACE.lg)
+                    .py(SPACE.xs)
+                    .gap(SPACE.md)
                     .items_center()
                     .child(
                       div()
                         .w(34)
                         .flex_none()
-                        .text_size(11)
-                        .text_color(t.dim)
+                        .map(text("meta"))
+                        .text_color(t.muted)
                         .child(String(match.line)),
                     )
                     .child(
@@ -352,7 +354,7 @@ export default class ProjectSearch extends View {
                         .flex_1()
                         .min_w(0)
                         .truncate()
-                        .text_size(11.5)
+                        .map(text("body"))
                         .text_color(t.foreground)
                         .child(match.text.trim() || "(empty line)"),
                     )
@@ -360,11 +362,11 @@ export default class ProjectSearch extends View {
                       row.child(
                         div()
                           .flex_none()
-                          .px(5)
-                          .py(1)
-                          .rounded(4)
+                          .px(SPACE.sm)
+                          .py(SPACE.xxs)
+                          .rounded(RADIUS.sm)
                           .bg(t.done)
-                          .text_size(10)
+                          .map(text("caption"))
                           .font_medium()
                           .text_color(t.accent_foreground)
                           .child("Copied"),
@@ -375,24 +377,24 @@ export default class ProjectSearch extends View {
                   row.child(
                     v_flex()
                       .w_full()
-                      .px(12)
-                      .pb(6)
-                      .gap(2)
+                      .px(SPACE.lg)
+                      .pb(SPACE.sm)
+                      .gap(SPACE.xxs)
                       .child(
                         div()
-                          .text_size(10.5)
+                          .map(text("meta"))
                           .text_color(t.muted)
                           .child(`${match.loc}:${match.column}`),
                       )
                       .child(
                         div()
                           .w_full()
-                          .p(6)
-                          .rounded(4)
+                          .p(SPACE.sm)
+                          .rounded(RADIUS.sm)
                           .bg(t.background)
                           .border_1()
                           .border_color(t.border)
-                          .text_size(11)
+                          .map(text("body"))
                           .text_color(t.foreground)
                           .child(match.text),
                       ),
@@ -412,8 +414,8 @@ export default class ProjectSearch extends View {
       .child(
         v_flex()
           .w_full()
-          .p(8)
-          .gap(6)
+          .p(SPACE.md)
+          .gap(SPACE.sm)
           .flex_none()
           .bg(t.chrome)
           .border_b_1()
@@ -421,21 +423,21 @@ export default class ProjectSearch extends View {
           .child(
             h_flex()
               .w_full()
-              .gap(4)
+              .gap(SPACE.xs)
               .items_center()
               .child(
                 div()
                   .flex_1()
                   .min_w(0)
-                  .h(26)
-                  .px(6)
+                  .h(ROW.md)
+                  .px(SPACE.md)
                   .flex()
                   .items_center()
-                  .rounded(6)
+                  .rounded(RADIUS.md)
                   .bg(t.background)
                   .border_1()
                   .border_color(t.input)
-                  .child(Input.new(this.query).w_full()),
+                  .child(Input.new(this.query).w_full().map(text("body"))),
               )
               .child(
                 this.renderToggle(
@@ -461,14 +463,14 @@ export default class ProjectSearch extends View {
           .child(
             h_flex()
               .w_full()
-              .gap(6)
+              .gap(SPACE.sm)
               .items_center()
               .child(
                 div()
                   .flex_1()
                   .min_w(0)
                   .truncate()
-                  .text_size(10.5)
+                  .map(text("meta"))
                   .text_color(this.error ? t.blocked : t.muted)
                   .child(this.error || statusParts.join(" · ") || "Type to search files"),
               )
@@ -476,12 +478,12 @@ export default class ProjectSearch extends View {
                 el.child(
                   div()
                     .id("search-refresh-target")
-                    .px(5)
-                    .py(1)
-                    .rounded(4)
+                    .px(SPACE.sm)
+                    .py(SPACE.xxs)
+                    .rounded(RADIUS.sm)
                     .cursor_pointer()
                     .bg(t.hover)
-                    .text_size(10)
+                    .map(text("body"))
                     .text_color(t.foreground)
                     .on_click((_e, cx) => this.runSearch(cx))
                     .child("Rerun"),
@@ -501,8 +503,8 @@ export default class ProjectSearch extends View {
             el.child(
               div()
                 .w_full()
-                .p(14)
-                .text_size(11.5)
+                .p(SPACE.xl)
+                .map(text("meta"))
                 .text_color(t.muted)
                 .child(
                   this.lastQuery

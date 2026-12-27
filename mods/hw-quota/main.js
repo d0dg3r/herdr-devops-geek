@@ -35,6 +35,7 @@ import {
   severityForWindow,
   toggleProviderOnline,
 } from "./model.js";
+import { FONT, RADIUS, SPACE, text } from "./style.js";
 
 function mergeReadings(map, reading) {
   if (!reading || !reading.provider) return map;
@@ -197,22 +198,22 @@ export default class HwQuota extends View {
       .id("hw-quota")
       .size_full()
       .min_h(0)
-      .p(16)
-      .gap(10)
+      .p(SPACE.xl)
+      .gap(SPACE.lg)
       .bg(t.popover)
       .text_color(t.foreground)
       .child(
         h_flex()
           .items_center()
-          .child(div().flex_1().text_size(14.5).font_semibold().child("Agent Quotas & Budgets"))
+          .child(div().flex_1().map(text("heading")).font_semibold().child("Agent Quotas & Budgets"))
           .child(
             div()
               .id("hw-quota-refresh")
-              .px(8)
-              .py(3)
-              .rounded(6)
+              .px(SPACE.md)
+              .py(SPACE.xs)
+              .rounded(RADIUS.md)
               .bg(t.hover)
-              .text_size(11.5)
+              .map(text("body"))
               .cursor_pointer()
               .on_click((_e, evCx) => {
                 this.pollOffline(evCx);
@@ -223,10 +224,11 @@ export default class HwQuota extends View {
           .child(
             div()
               .id("hw-quota-close")
-              .ml(6)
-              .px(8)
-              .py(3)
-              .rounded(6)
+              .ml(SPACE.sm)
+              .px(SPACE.md)
+              .py(SPACE.xs)
+              .rounded(RADIUS.md)
+              .map(text("caption"))
               .text_color(t.muted)
               .cursor_pointer()
               .hover((s) => s.bg(t.hover).text_color(t.foreground))
@@ -240,7 +242,7 @@ export default class HwQuota extends View {
         v_flex()
           .flex_1()
           .min_h(0)
-          .gap(8)
+          .gap(SPACE.md)
           .overflow_y_scrollbar()
           .mode("hover")
           .track_scroll(this.scroll)
@@ -252,20 +254,21 @@ export default class HwQuota extends View {
               const optedIn = Boolean(cfg.online[p.provider]);
               return v_flex()
                 .id(`hw-quota-card-${p.provider}`)
-                .p(10)
-                .gap(4)
-                .rounded(8)
+                .p(SPACE.lg)
+                .gap(SPACE.xs)
+                .rounded(RADIUS.lg)
                 .bg(t.surface ?? t.background)
                 .border_1()
                 .border_color(t.border)
                 .child(
                   h_flex()
                     .items_center()
-                    .gap(8)
-                    .child(div().flex_1().font_semibold().text_size(12.5).child(p.provider))
+                    .gap(SPACE.md)
+                    .child(div().flex_1().font_semibold().map(text("title")).child(p.provider))
                     .child(
                       div()
-                        .text_size(11)
+                        .map(text("meta"))
+                        .font_family(FONT.mono)
                         .text_color(p.state === "unreported" ? t.dim : color)
                         .child(
                           p.usedPercent !== null && p.usedPercent !== undefined
@@ -277,11 +280,11 @@ export default class HwQuota extends View {
                       el.child(
                         div()
                           .id(`hw-quota-opt-${p.provider}`)
-                          .px(6)
-                          .py(1)
-                          .rounded(4)
+                          .px(SPACE.sm)
+                          .py(SPACE.xxs)
+                          .rounded(RADIUS.sm)
                           .bg(optedIn ? t.selected : t.hover)
-                          .text_size(10)
+                          .map(text("caption"))
                           .cursor_pointer()
                           .on_click(() => {
                             if (!checking()) {
@@ -295,7 +298,7 @@ export default class HwQuota extends View {
                 .when(p.spentUsd !== null && p.spentUsd !== undefined, (el) =>
                   el.child(
                     div()
-                      .text_size(11)
+                      .map(text("meta"))
                       .text_color(t.muted)
                       .child(`Verbrauch: ${formatMoney(p.spentUsd, { estimated: Boolean(p.estimated) })}`),
                   ),
@@ -303,13 +306,13 @@ export default class HwQuota extends View {
                 .when(p.remainingUsd !== null && p.remainingUsd !== undefined, (el) =>
                   el.child(
                     div()
-                      .text_size(11)
+                      .map(text("meta"))
                       .text_color(t.muted)
                       .child(`Restbudget: ${formatMoney(p.remainingUsd, { estimated: Boolean(p.estimated) })}`),
                   ),
                 )
                 .when(Boolean(p.note), (el) =>
-                  el.child(div().text_size(10.5).text_color(t.dim).child(p.note)),
+                  el.child(div().map(text("meta")).text_color(t.muted).child(p.note)),
                 );
             }),
           ),

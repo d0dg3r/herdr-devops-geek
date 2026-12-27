@@ -72,6 +72,7 @@ import {
   normalizeGitHubNotifications,
   normalizeGitHubPrs,
 } from "./providers/github.js";
+import { ICON, RADIUS, ROW, SPACE, text } from "./style.js";
 
 const TARGET_CACHE_TTL_MS = 10 * 60 * 1000;
 const TARGET_CACHE_MAX = 64;
@@ -905,37 +906,37 @@ export default class HwForge extends View {
     const badgeColor = item.sourceRole === "upstream" ? t.muted : t.accent;
     return v_flex()
       .id(`hw-forge-item-${item.id}`)
-      .p(8)
-      .gap(4)
-      .rounded(7)
+      .p(SPACE.md)
+      .gap(SPACE.xs)
+      .rounded(RADIUS.lg)
       .bg(t.surface ?? t.chrome)
       .border_1()
       .border_color(t.border)
       .child(
         h_flex()
-          .gap(6)
+          .gap(SPACE.sm)
           .items_center()
           .child(
             div()
-              .px(4)
-              .rounded(4)
+              .px(SPACE.xs)
+              .rounded(RADIUS.sm)
               .flex_none()
               .bg(t.hover)
-              .text_size(9.5)
-              .font_semibold()
+              .map(text("caption"))
+              .font_medium()
               .text_color(badgeColor)
               .child(badge),
           )
           .when(Boolean(item.repo), (el) =>
-            el.child(div().text_size(10.5).text_color(t.dim).truncate().child(item.repo)),
+            el.child(div().map(text("meta")).text_color(t.muted).truncate().child(item.repo)),
           )
           .when(Boolean(item.number), (el) =>
-            el.child(div().text_size(10.5).text_color(t.muted).child(`#${item.number}`)),
+            el.child(div().map(text("meta")).text_color(t.muted).child(`#${item.number}`)),
           )
           .when(Boolean(item.ciStatus), (el) =>
             el.child(
               div()
-                .text_size(9.5)
+                .map(text("caption"))
                 .text_color(
                   item.ciStatus === "failure"
                     ? t.blocked
@@ -947,20 +948,20 @@ export default class HwForge extends View {
             ),
           ),
       )
-      .child(div().text_size(12).text_color(t.foreground).child(item.title))
+      .child(div().map(text("title")).font_medium().text_color(t.foreground).child(item.title))
       .child(
         h_flex()
-          .gap(6)
-          .pt(2)
-          .text_size(10.5)
+          .gap(SPACE.sm)
+          .pt(SPACE.xxs)
+          .map(text("body"))
           .text_color(t.muted)
           .when(Boolean(item.url), (el) =>
             el.child(
               div()
                 .id(`hw-forge-open-${item.id}`)
-                .px(6)
-                .py(2)
-                .rounded(4)
+                .px(SPACE.sm)
+                .py(SPACE.xxs)
+                .rounded(RADIUS.sm)
                 .cursor_pointer()
                 .bg(t.hover)
                 .hover((s) => s.text_color(t.foreground))
@@ -971,9 +972,9 @@ export default class HwForge extends View {
           .child(
             div()
               .id(`hw-forge-agent-${item.id}`)
-              .px(6)
-              .py(2)
-              .rounded(4)
+              .px(SPACE.sm)
+              .py(SPACE.xxs)
+              .rounded(RADIUS.sm)
               .cursor_pointer()
               .bg(t.hover)
               .hover((s) => s.text_color(t.foreground))
@@ -983,9 +984,9 @@ export default class HwForge extends View {
           .child(
             div()
               .id(`hw-forge-copy-${item.id}`)
-              .px(6)
-              .py(2)
-              .rounded(4)
+              .px(SPACE.sm)
+              .py(SPACE.xxs)
+              .rounded(RADIUS.sm)
               .cursor_pointer()
               .bg(t.hover)
               .hover((s) => s.text_color(t.foreground))
@@ -996,9 +997,9 @@ export default class HwForge extends View {
             el.child(
               div()
                 .id(`hw-forge-read-${item.id}`)
-                .px(6)
-                .py(2)
-                .rounded(4)
+                .px(SPACE.sm)
+                .py(SPACE.xxs)
+                .rounded(RADIUS.sm)
                 .cursor_pointer()
                 .bg(t.hover)
                 .hover((s) => s.text_color(t.foreground))
@@ -1076,13 +1077,13 @@ export default class HwForge extends View {
     const pill = (id, label, active, onClick) =>
       div()
         .id(id)
-        .h(22)
-        .px(8)
+        .h(ROW.sm)
+        .px(SPACE.md)
         .flex()
         .items_center()
-        .rounded(5)
+        .rounded(RADIUS.md)
         .cursor_pointer()
-        .text_size(11)
+        .map(text("caption"))
         .bg(active ? t.selected : t.hover)
         .text_color(active ? t.foreground : t.muted)
         .hover((s) => s.text_color(t.foreground))
@@ -1092,13 +1093,13 @@ export default class HwForge extends View {
     const inputBox = (state) =>
       Input.new(state)
         .w_full()
-        .h(26)
-        .px(8)
-        .rounded(6)
+        .h(ROW.md)
+        .px(SPACE.md)
+        .rounded(RADIUS.md)
         .border_1()
         .border_color(t.input)
         .bg(t.background)
-        .text_size(11.5)
+        .map(text("body"))
         .text_color(t.foreground);
 
     const svcHint = String(this.forgeKeyringServiceInput?.value?.() ?? "").trim() || "herdr-forgejo";
@@ -1107,18 +1108,18 @@ export default class HwForge extends View {
     return v_flex()
       .id("hw-forge-add-form")
       .flex_none()
-      .m(8)
-      .p(10)
-      .gap(6)
-      .rounded(8)
+      .m(SPACE.md)
+      .p(SPACE.lg)
+      .gap(SPACE.sm)
+      .rounded(RADIUS.lg)
       .bg(t.raised ?? t.chrome)
       .border_1()
       .border_color(t.border)
       .child(
         h_flex()
           .items_center()
-          .gap(4)
-          .child(div().flex_1().text_size(11.5).font_semibold().text_color(t.foreground).child("Forge-Host hinzufügen"))
+          .gap(SPACE.xs)
+          .child(div().flex_1().map(text("title")).font_semibold().text_color(t.foreground).child("Forge-Host hinzufügen"))
           .child(
             pill("hw-forge-add-prov-fj", "Forgejo", this.addProvider === "forgejo", (_e, evCx) => {
               this.addProvider = "forgejo";
@@ -1132,16 +1133,16 @@ export default class HwForge extends View {
             }),
           ),
       )
-      .child(div().text_size(10.5).text_color(t.dim).child("Host"))
+      .child(div().map(text("meta")).text_color(t.muted).child("Host"))
       .child(inputBox(this.forgeHostInput))
       .when(this.addProvider === "forgejo", (el) =>
         el
           .child(
             h_flex()
-              .pt(2)
-              .gap(4)
+              .pt(SPACE.xxs)
+              .gap(SPACE.xs)
               .items_center()
-              .child(div().flex_1().text_size(10.5).text_color(t.dim).child("Auth"))
+              .child(div().flex_1().map(text("meta")).text_color(t.muted).child("Auth"))
               .child(
                 pill("hw-forge-auth-keyring", "Keyring", this.addAuthMode === "keyring", (_e, evCx) => {
                   this.addAuthMode = "keyring";
@@ -1159,50 +1160,50 @@ export default class HwForge extends View {
             kEl
               .child(
                 h_flex()
-                  .gap(6)
+                  .gap(SPACE.sm)
                   .child(
                     v_flex()
                       .flex_1()
-                      .gap(2)
-                      .child(div().text_size(10).text_color(t.dim).child("Service"))
+                      .gap(SPACE.xxs)
+                      .child(div().map(text("meta")).text_color(t.muted).child("Service"))
                       .child(inputBox(this.forgeKeyringServiceInput)),
                   )
                   .child(
                     v_flex()
                       .flex_1()
-                      .gap(2)
-                      .child(div().text_size(10).text_color(t.dim).child("Account"))
+                      .gap(SPACE.xxs)
+                      .child(div().map(text("meta")).text_color(t.muted).child("Account"))
                       .child(inputBox(this.forgeKeyringAccountInput)),
                   ),
               )
               .child(
                 div()
-                  .text_size(10)
-                  .text_color(t.dim)
+                  .map(text("meta"))
+                  .text_color(t.muted)
                   .child(`Token einmalig: secret-tool store --label="Herdr Forgejo" service ${svcHint} account ${acctHint}`),
               ),
           )
           .when(this.addAuthMode === "env", (eEl) =>
             eEl
-              .child(div().text_size(10).text_color(t.dim).child("Umgebungsvariable"))
+              .child(div().map(text("meta")).text_color(t.muted).child("Umgebungsvariable"))
               .child(inputBox(this.forgeEnvVarInput)),
           ),
       )
       .child(
         h_flex()
-          .pt(4)
-          .gap(6)
+          .pt(SPACE.xs)
+          .gap(SPACE.sm)
           .justify_end()
           .child(
             div()
               .id("hw-forge-add-cancel")
-              .h(24)
-              .px(9)
+              .h(ROW.sm)
+              .px(SPACE.md)
               .flex()
               .items_center()
-              .rounded(6)
+              .rounded(RADIUS.md)
               .bg(t.hover)
-              .text_size(11)
+              .map(text("body"))
               .text_color(t.muted)
               .cursor_pointer()
               .hover((s) => s.text_color(t.foreground))
@@ -1215,13 +1216,13 @@ export default class HwForge extends View {
           .child(
             div()
               .id("hw-forge-add-save")
-              .h(24)
-              .px(10)
+              .h(ROW.sm)
+              .px(SPACE.lg)
               .flex()
               .items_center()
-              .rounded(6)
+              .rounded(RADIUS.md)
               .bg(t.solid)
-              .text_size(11)
+              .map(text("body"))
               .font_medium()
               .text_color(t.solid_foreground)
               .cursor_pointer()
@@ -1252,13 +1253,13 @@ export default class HwForge extends View {
     const modeBtn = (id, label, active, onClick) =>
       div()
         .id(id)
-        .h(24)
-        .px(8)
+        .h(ROW.sm)
+        .px(SPACE.md)
         .flex()
         .items_center()
-        .rounded(6)
+        .rounded(RADIUS.md)
         .cursor_pointer()
-        .text_size(11.5)
+        .map(text("body"))
         .bg(active ? t.selected : t.chrome)
         .text_color(active ? t.foreground : t.muted)
         .hover((s) => s.bg(t.hover).text_color(t.foreground))
@@ -1292,12 +1293,12 @@ export default class HwForge extends View {
       .size_full()
       .min_h(0)
       .bg(t.background)
-      .text_size(12)
+      .map(text("body"))
       .child(
         h_flex()
-          .h(34)
-          .px(8)
-          .gap(4)
+          .h(ROW.xl)
+          .px(SPACE.md)
+          .gap(SPACE.xs)
           .flex_none()
           .items_center()
           .bg(t.chrome)
@@ -1321,9 +1322,13 @@ export default class HwForge extends View {
           .child(
             div()
               .id("hw-forge-add-btn")
-              .px(6)
-              .py(2)
-              .rounded(4)
+              .size(ROW.sm)
+              .flex_none()
+              .flex()
+              .items_center()
+              .justify_center()
+              .rounded(RADIUS.sm)
+              .text_size(ICON.md)
               .cursor_pointer()
               .text_color(this.showAddForge ? t.foreground : t.muted)
               .when(this.showAddForge, (el) => el.bg(t.selected))
@@ -1339,9 +1344,13 @@ export default class HwForge extends View {
           .child(
             div()
               .id("hw-forge-refresh")
-              .px(6)
-              .py(2)
-              .rounded(4)
+              .size(ROW.sm)
+              .flex_none()
+              .flex()
+              .items_center()
+              .justify_center()
+              .rounded(RADIUS.sm)
+              .text_size(ICON.md)
               .cursor_pointer()
               .text_color(t.muted)
               .hover((s) => s.bg(t.hover).text_color(t.foreground))
@@ -1354,9 +1363,9 @@ export default class HwForge extends View {
       )
       .child(
         h_flex()
-          .h(30)
-          .px(8)
-          .gap(4)
+          .h(ROW.lg)
+          .px(SPACE.md)
+          .gap(SPACE.xs)
           .flex_none()
           .items_center()
           .border_b_1()
@@ -1419,13 +1428,13 @@ export default class HwForge extends View {
             el.child(
               h_flex()
                 .id("hw-forge-mark-all-read")
-                .h(22)
-                .px(7)
+                .h(ROW.sm)
+                .px(SPACE.md)
                 .flex_none()
                 .items_center()
-                .rounded(5)
+                .rounded(RADIUS.md)
                 .bg(t.hover)
-                .text_size(10.5)
+                .map(text("body"))
                 .text_color(this.markingAllRead ? t.dim : t.muted)
                 .when(!this.markingAllRead, (btn) =>
                   btn
@@ -1448,9 +1457,9 @@ export default class HwForge extends View {
         el.child(
           h_flex()
             .id("hw-forge-fork-scope")
-            .h(26)
-            .px(8)
-            .gap(4)
+            .h(ROW.md)
+            .px(SPACE.md)
+            .gap(SPACE.xs)
             .flex_none()
             .items_center()
             .border_b_1()
@@ -1478,22 +1487,22 @@ export default class HwForge extends View {
       .when(Boolean(this.error), (el) =>
         el.child(
           v_flex()
-            .px(10)
-            .py(6)
-            .gap(6)
-            .child(div().text_size(11.5).text_color(t.blocked).child(this.error))
+            .px(SPACE.lg)
+            .py(SPACE.sm)
+            .gap(SPACE.sm)
+            .child(div().map(text("meta")).text_color(t.blocked).child(this.error))
             .when(Boolean(this.unmatchedHost) && !this.showAddForge, (bEl) =>
               bEl.child(
                 h_flex().child(
                   div()
                     .id("hw-forge-add-unmatched")
-                    .h(24)
-                    .px(10)
+                    .h(ROW.sm)
+                    .px(SPACE.lg)
                     .flex()
                     .items_center()
-                    .rounded(6)
+                    .rounded(RADIUS.md)
                     .bg(t.solid)
-                    .text_size(11)
+                    .map(text("body"))
                     .font_medium()
                     .text_color(t.solid_foreground)
                     .cursor_pointer()
@@ -1514,16 +1523,16 @@ export default class HwForge extends View {
           .id("hw-forge-list")
           .flex_1()
           .min_h(0)
-          .p(8)
-          .gap(6)
+          .p(SPACE.md)
+          .gap(SPACE.sm)
           .overflow_y_scrollbar()
           .mode("hover")
           .track_scroll(this.scroll)
           .when(this.loading && filteredList.length === 0, (el) =>
-            el.child(div().text_color(t.dim).child("Lade…")),
+            el.child(div().map(text("meta")).text_color(t.dim).child("Lade…")),
           )
           .when(!this.loading && filteredList.length === 0 && !this.error, (el) =>
-            el.child(div().text_color(t.dim).child("Keine Einträge.")),
+            el.child(div().map(text("meta")).text_color(t.dim).child("Keine Einträge.")),
           )
           .children(filteredList.map((item) => this.renderItemRow(t, item, isNotifView, cx))),
       );

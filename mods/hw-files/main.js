@@ -21,6 +21,7 @@ import {
   parseListDirOutput,
   resolveBrowseTarget,
 } from "./model.js";
+import { ICON, RADIUS, ROW, SPACE, text } from "./style.js";
 
 const DIR_CACHE_TTL_MS = 60 * 1000;
 const DIR_CACHE_MAX = 64;
@@ -235,14 +236,14 @@ export default class HwFiles extends View {
       .size_full()
       .min_h(0)
       .bg(t.background)
-      .text_size(12)
+      .map(text("body"))
       .text_color(t.foreground)
       // Header bar
       .child(
         h_flex()
-          .h(34)
-          .px(8)
-          .gap(4)
+          .h(ROW.xl)
+          .px(SPACE.md)
+          .gap(SPACE.xs)
           .flex_none()
           .items_center()
           .border_b_1()
@@ -251,18 +252,18 @@ export default class HwFiles extends View {
             el.child(
               div()
                 .id("hw-files-up")
-                .size(22)
+                .size(ROW.sm)
                 .flex()
                 .items_center()
                 .justify_center()
-                .rounded(5)
+                .rounded(RADIUS.md)
                 .cursor_pointer()
                 .text_color(t.muted)
                 .hover((s) => s.bg(t.hover).text_color(t.foreground))
                 .tooltip("Übergeordneter Ordner")
                 .on_mouse_down("left", stop)
                 .on_click((_e, evCx) => this.loadDir(parent, this.currentMachine, evCx))
-                .child(svg("mods/workspace-chrome/chevron-left.svg").size(12)),
+                .child(svg("mods/workspace-chrome/chevron-left.svg").size(ICON.md)),
             ),
           )
           .child(
@@ -270,7 +271,7 @@ export default class HwFiles extends View {
               .flex_1()
               .min_w(0)
               .truncate()
-              .text_size(11.5)
+              .map(text("meta"))
               .text_color(t.muted)
               .child(this.currentDir || "Kein Ordner"),
           )
@@ -278,10 +279,10 @@ export default class HwFiles extends View {
             el.child(
               div()
                 .flex_none()
-                .px(4)
-                .rounded(4)
+                .px(SPACE.xs)
+                .rounded(RADIUS.sm)
                 .bg(t.hover)
-                .text_size(10)
+                .map(text("caption"))
                 .text_color(t.accent)
                 .child(this.currentMachine),
             ),
@@ -289,12 +290,13 @@ export default class HwFiles extends View {
           .child(
             div()
               .id("hw-files-refresh")
-              .size(22)
+              .size(ROW.sm)
               .flex()
               .items_center()
               .justify_center()
-              .rounded(5)
+              .rounded(RADIUS.md)
               .cursor_pointer()
+              .text_size(ICON.md)
               .text_color(t.muted)
               .hover((s) => s.bg(t.hover).text_color(t.foreground))
               .tooltip("Aktualisieren")
@@ -310,26 +312,26 @@ export default class HwFiles extends View {
       // Filter input
       .child(
         div()
-          .px(8)
-          .py(6)
+          .px(SPACE.md)
+          .py(SPACE.sm)
           .flex_none()
           .child(
             Input.new(this.filterInput)
-              .h(26)
-              .px(8)
-              .rounded(6)
+              .h(ROW.md)
+              .px(SPACE.md)
+              .rounded(RADIUS.md)
               .border_1()
               .border_color(t.input)
               .bg(t.surface ?? t.chrome)
-              .text_size(11.5)
+              .map(text("body"))
               .text_color(t.foreground),
           ),
       )
       .when(Boolean(this.error), (el) =>
-        el.child(div().px(10).py(6).text_size(11.5).text_color(t.blocked).child(this.error)),
+        el.child(div().px(SPACE.lg).py(SPACE.sm).map(text("meta")).text_color(t.blocked).child(this.error)),
       )
       .when(this.loading && visible.length === 0, (el) =>
-        el.child(div().px(10).py(6).text_size(11.5).text_color(t.dim).child("Lade…")),
+        el.child(div().px(SPACE.lg).py(SPACE.sm).map(text("meta")).text_color(t.dim).child("Lade…")),
       )
       // Entries list
       .child(
@@ -337,9 +339,9 @@ export default class HwFiles extends View {
           .id("hw-files-list")
           .flex_1()
           .min_h(0)
-          .px(6)
-          .pb(6)
-          .gap(1)
+          .px(SPACE.sm)
+          .pb(SPACE.sm)
+          .gap(SPACE.xxs)
           .overflow_y_scrollbar()
           .mode("hover")
           .track_scroll(this.scroll)
@@ -347,10 +349,10 @@ export default class HwFiles extends View {
             visible.map((entry) =>
               h_flex()
                 .id(`hw-file-${entry.path}`)
-                .h(26)
-                .px(6)
-                .gap(7)
-                .rounded(6)
+                .h(ROW.md)
+                .px(SPACE.sm)
+                .gap(SPACE.md)
+                .rounded(RADIUS.md)
                 .flex_none()
                 .items_center()
                 .cursor_pointer()
@@ -364,7 +366,7 @@ export default class HwFiles extends View {
                 .on_click((_e, evCx) => this.openEntry(entry, evCx))
                 .child(
                   svg(fileIconPath(entry))
-                    .size(13)
+                    .size(ICON.md)
                     .flex_none()
                     .text_color(entry.kind === "dir" ? t.accent : t.muted),
                 )
@@ -377,20 +379,20 @@ export default class HwFiles extends View {
                     .child(entry.name),
                 )
                 .when(entry.kind === "file" && entry.fileKind === "image", (el) =>
-                  el.child(div().text_size(9.5).text_color(t.dim).child("IMG")),
+                  el.child(div().map(text("caption")).text_color(t.muted).child("IMG")),
                 )
                 .when(entry.kind === "file" && entry.fileKind === "pdf", (el) =>
-                  el.child(div().text_size(9.5).text_color(t.dim).child("PDF")),
+                  el.child(div().map(text("caption")).text_color(t.muted).child("PDF")),
                 ),
             ),
           )
           .when(this.truncated, (el) =>
             el.child(
               div()
-                .px(6)
-                .py(4)
-                .text_size(10.5)
-                .text_color(t.dim)
+                .px(SPACE.sm)
+                .py(SPACE.xs)
+                .map(text("meta"))
+                .text_color(t.muted)
                 .child("Liste bei 500 Einträgen begrenzt."),
             ),
           ),

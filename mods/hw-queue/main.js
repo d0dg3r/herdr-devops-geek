@@ -27,6 +27,9 @@ import {
   toggleItemAutoSend,
   truncatePromptPreview,
 } from "./model.js";
+import { DOT, ICON, RADIUS, ROW, SPACE, text } from "./style.js";
+
+const LIST_MAX_H = 220;
 
 function statusColor(status, colors) {
   switch (status) {
@@ -149,47 +152,47 @@ export default class HwQueue extends View {
 
   renderHeader(items, target, colors, isRightEdge) {
     const badge = div()
-      .px(6)
-      .py(2)
-      .rounded(4)
+      .px(SPACE.sm)
+      .py(SPACE.xxs)
+      .rounded(RADIUS.sm)
       .bg(items.length > 0 ? colors.accent : colors.surface)
       .text_color(items.length > 0 ? colors.background : colors.muted)
-      .text_size(11)
-      .font_bold()
+      .map(text("caption"))
+      .font_medium()
       .child(String(items.length));
 
     const titleBlock = h_flex()
-      .gap(6)
+      .gap(SPACE.sm)
       .items_center()
       .child(
         div()
-          .text_size(12)
-          .font_bold()
+          .map(text("title"))
+          .font_semibold()
           .text_color(colors.foreground)
           .child("Prompt Queue"),
       )
       .when(target, (el) =>
         el.child(
           div()
-            .text_size(10)
+            .map(text("meta"))
             .text_color(statusColor(target.status, colors))
             .child(`→ ${target.label}`),
         ),
       );
 
     const controls = h_flex()
-      .gap(4)
+      .gap(SPACE.xs)
       .items_center()
       .child(
         div()
           .id("hw-queue-autopause")
-          .px(6)
-          .py(2)
-          .rounded(4)
+          .px(SPACE.sm)
+          .py(SPACE.xxs)
+          .rounded(RADIUS.sm)
           .bg(this.autoPaused ? colors.surface : colors.background)
           .border_1()
           .border_color(colors.border)
-          .text_size(10)
+          .map(text("body"))
           .text_color(this.autoPaused ? colors.muted : colors.foreground)
           .cursor_pointer()
           .on_click((_e, cx) => {
@@ -202,12 +205,12 @@ export default class HwQueue extends View {
         el.child(
           div()
             .id("hw-queue-clear")
-            .px(6)
-            .py(2)
-            .rounded(4)
+            .px(SPACE.sm)
+            .py(SPACE.xxs)
+            .rounded(RADIUS.sm)
             .border_1()
             .border_color(colors.border)
-            .text_size(10)
+            .map(text("body"))
             .text_color(colors.muted)
             .cursor_pointer()
             .on_click((_e, cx) => {
@@ -218,7 +221,7 @@ export default class HwQueue extends View {
         ),
       );
 
-    const row = h_flex().w_full().items_center().justify_between().gap(8);
+    const row = h_flex().w_full().items_center().justify_between().gap(SPACE.md);
     if (isRightEdge) {
       return row.child(badge).child(titleBlock).child(controls);
     }
@@ -228,25 +231,24 @@ export default class HwQueue extends View {
   renderRow(item, index, total, colors, agentStatus, isRightEdge) {
     const isSending = this.sendingId === item.id;
     const statusDot = div()
-      .w(8)
-      .h(8)
-      .rounded(4)
+      .size(DOT.md)
+      .rounded_full()
       .bg(statusColor(agentStatus, colors));
 
     const textCol = v_flex()
       .flex_1()
       .min_w(0)
-      .gap(2)
+      .gap(SPACE.xxs)
       .child(
         div()
-          .text_size(12)
+          .map(text("body"))
           .text_color(colors.foreground)
           .truncate()
           .child(truncatePromptPreview(item.text, 44)),
       )
       .child(
         div()
-          .text_size(10)
+          .map(text("meta"))
           .text_color(colors.muted)
           .truncate()
           .child(
@@ -257,16 +259,18 @@ export default class HwQueue extends View {
       );
 
     const actions = h_flex()
-      .gap(3)
+      .gap(SPACE.xs)
       .items_center()
       .child(
         div()
           .id(`hw-queue-send-${item.id}`)
-          .px(5)
-          .py(2)
-          .rounded(4)
+          .size(ROW.sm)
+          .flex()
+          .items_center()
+          .justify_center()
+          .rounded(RADIUS.sm)
           .bg(colors.surface)
-          .text_size(10)
+          .text_size(ICON.md)
           .text_color(colors.accent)
           .cursor_pointer()
           .on_click((_e, cx) => {
@@ -277,11 +281,13 @@ export default class HwQueue extends View {
       .child(
         div()
           .id(`hw-queue-auto-${item.id}`)
-          .px(5)
-          .py(2)
-          .rounded(4)
+          .size(ROW.sm)
+          .flex()
+          .items_center()
+          .justify_center()
+          .rounded(RADIUS.sm)
           .bg(item.autoSend ? colors.surface : colors.background)
-          .text_size(10)
+          .text_size(ICON.md)
           .text_color(item.autoSend ? colors.foreground : colors.muted)
           .cursor_pointer()
           .on_click((_e, cx) => {
@@ -294,9 +300,11 @@ export default class HwQueue extends View {
         el.child(
           div()
             .id(`hw-queue-up-${item.id}`)
-            .px(4)
-            .py(2)
-            .text_size(10)
+            .size(ROW.sm)
+            .flex()
+            .items_center()
+            .justify_center()
+            .text_size(ICON.md)
             .text_color(colors.muted)
             .cursor_pointer()
             .on_click((_e, cx) => {
@@ -310,9 +318,11 @@ export default class HwQueue extends View {
         el.child(
           div()
             .id(`hw-queue-down-${item.id}`)
-            .px(4)
-            .py(2)
-            .text_size(10)
+            .size(ROW.sm)
+            .flex()
+            .items_center()
+            .justify_center()
+            .text_size(ICON.md)
             .text_color(colors.muted)
             .cursor_pointer()
             .on_click((_e, cx) => {
@@ -325,9 +335,11 @@ export default class HwQueue extends View {
       .child(
         div()
           .id(`hw-queue-del-${item.id}`)
-          .px(5)
-          .py(2)
-          .text_size(11)
+          .size(ROW.sm)
+          .flex()
+          .items_center()
+          .justify_center()
+          .text_size(ICON.md)
           .text_color(colors.muted)
           .cursor_pointer()
           .on_click((_e, cx) => {
@@ -339,11 +351,11 @@ export default class HwQueue extends View {
 
     const row = h_flex()
       .w_full()
-      .px(6)
-      .py(5)
-      .gap(6)
+      .px(SPACE.sm)
+      .py(SPACE.sm)
+      .gap(SPACE.sm)
       .items_center()
-      .rounded(5)
+      .rounded(RADIUS.md)
       .bg(colors.surface);
 
     if (isRightEdge) {
@@ -366,14 +378,14 @@ export default class HwQueue extends View {
 
     return v_flex()
       .w(pos.vertical ? 320 : 420)
-      .px(8)
-      .py(6)
-      .gap(6)
+      .px(SPACE.md)
+      .py(SPACE.sm)
+      .gap(SPACE.sm)
       .child(this.renderHeader(items, target, colors, isRightEdge))
       .child(
         h_flex()
           .w_full()
-          .gap(4)
+          .gap(SPACE.xs)
           .items_center()
           .child(
             div()
@@ -384,13 +396,16 @@ export default class HwQueue extends View {
           .child(
             div()
               .id("hw-queue-add")
-              .px(8)
-              .py(4)
-              .rounded(4)
+              .size(ROW.sm)
+              .flex_none()
+              .flex()
+              .items_center()
+              .justify_center()
+              .rounded(RADIUS.sm)
               .bg(colors.accent)
               .text_color(colors.background)
-              .text_size(11)
-              .font_bold()
+              .text_size(ICON.md)
+              .font_medium()
               .cursor_pointer()
               .on_click((_e, cx) => {
                 this.enqueueCurrentInput(cx);
@@ -401,7 +416,7 @@ export default class HwQueue extends View {
       .when(this.lastError, (el) =>
         el.child(
           div()
-            .text_size(10)
+            .map(text("meta"))
             .text_color(colors.error ?? colors.accent)
             .child(this.lastError),
         ),
@@ -409,20 +424,20 @@ export default class HwQueue extends View {
       .child(
         div()
           .w_full()
-          .max_h(220)
+          .max_h(LIST_MAX_H)
           .overflow_y_scrollbar()
           .mode("hover")
           .track_scroll(this.scroll)
           .child(
             items.length === 0
               ? div()
-                  .py(6)
-                  .text_size(11)
+                  .py(SPACE.sm)
+                  .map(text("meta"))
                   .text_color(colors.muted)
                   .child("Keine Prompts in der Warteschlange.")
               : v_flex()
                   .w_full()
-                  .gap(4)
+                  .gap(SPACE.xs)
                   .children(
                     items.map((item, idx) =>
                       this.renderRow(

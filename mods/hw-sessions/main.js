@@ -29,6 +29,7 @@ import {
   parseSessionIndex,
   recordLiveSessions,
 } from "./model.js";
+import { RADIUS, SPACE, text } from "./style.js";
 
 const INDEX_DIR = () => `${appHome()}/data/hw-sessions`;
 const INDEX_PATH = () => `${appHome()}/${SESSIONS_INDEX_REL_PATH}`;
@@ -173,24 +174,24 @@ export default class HwSessions extends View {
       .id("hw-sessions")
       .size_full()
       .min_h(0)
-      .p(16)
-      .gap(10)
+      .p(SPACE.xl)
+      .gap(SPACE.lg)
       .bg(t.popover)
       .text_color(t.foreground)
       .child(
         h_flex()
           .items_center()
-          .child(div().flex_1().text_size(14.5).font_semibold().child("Sessions wiederaufnehmen"))
+          .child(div().flex_1().map(text("heading")).font_semibold().child("Sessions wiederaufnehmen"))
           .when(restorable.length > 0, (el) =>
             el.child(
               div()
                 .id("hw-sessions-resume-all")
-                .px(8)
-                .py(3)
-                .rounded(6)
+                .px(SPACE.md)
+                .py(SPACE.xs)
+                .rounded(RADIUS.md)
                 .bg(t.solid)
                 .text_color(t.solid_foreground)
-                .text_size(11.5)
+                .map(text("body"))
                 .font_medium()
                 .cursor_pointer()
                 .on_click((_e, evCx) => {
@@ -203,10 +204,11 @@ export default class HwSessions extends View {
           .child(
             div()
               .id("hw-sessions-close")
-              .ml(6)
-              .px(8)
-              .py(3)
-              .rounded(6)
+              .ml(SPACE.sm)
+              .px(SPACE.md)
+              .py(SPACE.xs)
+              .rounded(RADIUS.md)
+              .map(text("caption"))
               .text_color(t.muted)
               .cursor_pointer()
               .hover((s) => s.bg(t.hover).text_color(t.foreground))
@@ -219,10 +221,10 @@ export default class HwSessions extends View {
       .when(showLingerHint, (el) =>
         el.child(
           div()
-            .p(8)
-            .rounded(6)
+            .p(SPACE.md)
+            .rounded(RADIUS.md)
             .bg(t.hover)
-            .text_size(11)
+            .map(text("meta"))
             .text_color(t.muted)
             .child("Hinweis für Linux-Remotes: `loginctl enable-linger` verhindert Abbrüche beim Logout."),
         ),
@@ -231,15 +233,15 @@ export default class HwSessions extends View {
         v_flex()
           .flex_1()
           .min_h(0)
-          .gap(6)
+          .gap(SPACE.sm)
           .overflow_y_scrollbar()
           .mode("hover")
           .track_scroll(this.scroll)
           .when(restorable.length === 0, (el) =>
             el.child(
               div()
-                .p(12)
-                .text_size(12)
+                .p(SPACE.lg)
+                .map(text("meta"))
                 .text_color(t.dim)
                 .child("Keine abgebrochenen Sessions zum Wiederaufnehmen."),
             ),
@@ -248,42 +250,42 @@ export default class HwSessions extends View {
             restorable.map((s) =>
               v_flex()
                 .id(`hw-session-${s.id}`)
-                .p(10)
-                .gap(4)
-                .rounded(8)
+                .p(SPACE.lg)
+                .gap(SPACE.xs)
+                .rounded(RADIUS.lg)
                 .bg(t.surface ?? t.background)
                 .border_1()
                 .border_color(t.border)
                 .child(
                   h_flex()
-                    .gap(6)
+                    .gap(SPACE.sm)
                     .items_center()
-                    .child(div().flex_1().font_semibold().text_size(12.5).truncate().child(s.title))
+                    .child(div().flex_1().font_semibold().map(text("title")).truncate().child(s.title))
                     .child(
                       div()
-                        .px(5)
-                        .rounded(4)
+                        .px(SPACE.sm)
+                        .rounded(RADIUS.sm)
                         .bg(t.hover)
-                        .text_size(10)
+                        .map(text("caption"))
                         .text_color(t.accent)
                         .child(s.machine ?? "local"),
                     )
-                    .child(div().text_size(10.5).text_color(t.dim).child(s.agent)),
+                    .child(div().map(text("meta")).text_color(t.muted).child(s.agent)),
                 )
                 .when(Boolean(s.cwd), (el) =>
-                  el.child(div().text_size(11).text_color(t.muted).truncate().child(s.cwd)),
+                  el.child(div().map(text("meta")).text_color(t.muted).truncate().child(s.cwd)),
                 )
                 .child(
                   h_flex()
-                    .gap(6)
-                    .pt(2)
-                    .text_size(11)
+                    .gap(SPACE.sm)
+                    .pt(SPACE.xxs)
+                    .map(text("body"))
                     .child(
                       div()
                         .id(`hw-session-res-${s.id}`)
-                        .px(8)
-                        .py(2)
-                        .rounded(5)
+                        .px(SPACE.md)
+                        .py(SPACE.xxs)
+                        .rounded(RADIUS.md)
                         .bg(t.selected)
                         .cursor_pointer()
                         .on_click((_e, evCx) => {
@@ -295,9 +297,9 @@ export default class HwSessions extends View {
                     .child(
                       div()
                         .id(`hw-session-fresh-${s.id}`)
-                        .px(8)
-                        .py(2)
-                        .rounded(5)
+                        .px(SPACE.md)
+                        .py(SPACE.xxs)
+                        .rounded(RADIUS.md)
                         .bg(t.hover)
                         .cursor_pointer()
                         .on_click((_e, evCx) => {
@@ -309,9 +311,9 @@ export default class HwSessions extends View {
                     .child(
                       div()
                         .id(`hw-session-dis-${s.id}`)
-                        .px(8)
-                        .py(2)
-                        .rounded(5)
+                        .px(SPACE.md)
+                        .py(SPACE.xxs)
+                        .rounded(RADIUS.md)
                         .text_color(t.muted)
                         .cursor_pointer()
                         .hover((st) => st.bg(t.hover).text_color(t.foreground))

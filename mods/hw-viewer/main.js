@@ -37,9 +37,13 @@ import {
   tabTitle,
   updateViewerTab,
 } from "./model.js";
+import { DOT, ICON, RADIUS, ROW, SPACE, text } from "./style.js";
 
 const CACHE_INDEX_KEY = "hw-viewer.cacheIndex.v1";
 const SIDECAR_VERSION = 2;
+const TAB_TITLE_MAX_W = 130;
+const RAW_EDITOR_H = 600;
+const EMPTY_CARD_MAX_W = 380;
 
 function shellQuote(value) {
   return `'${String(value).replace(/'/g, "'\\''")}'`;
@@ -636,9 +640,9 @@ export default class HwViewer extends View {
     const linkLabel = LINK_MODE_LABELS[linkMode] ?? "Links: Fragen";
     return h_flex()
       .id("hw-viewer-tabs")
-      .h(30)
-      .px(4)
-      .gap(2)
+      .h(ROW.lg)
+      .px(SPACE.xs)
+      .gap(SPACE.xxs)
       .flex_none()
       .items_center()
       .overflow_x_hidden()
@@ -649,7 +653,7 @@ export default class HwViewer extends View {
         h_flex()
           .flex_1()
           .min_w(0)
-          .gap(2)
+          .gap(SPACE.xxs)
           .items_center()
           .overflow_x_hidden()
           .children(
@@ -657,17 +661,17 @@ export default class HwViewer extends View {
               const active = tab.id === this.state.activeId;
               return h_flex()
                 .id(`hw-vtab-${tab.id}`)
-                .h(24)
-                .px(7)
-                .gap(5)
+                .h(ROW.sm)
+                .px(SPACE.md)
+                .gap(SPACE.sm)
                 .flex_none()
                 .items_center()
-                .rounded(6)
+                .rounded(RADIUS.md)
                 .cursor_pointer()
                 .bg(active ? t.selected : t.chrome)
                 .text_color(active ? t.foreground : t.muted)
                 .hover((s) => s.bg(t.hover).text_color(t.foreground))
-                .text_size(11)
+                .map(text("body"))
                 .on_mouse_down("left", stop)
                 .on_click((_e, evCx) => {
                   if (active && !tab.keep) {
@@ -687,16 +691,16 @@ export default class HwViewer extends View {
                   el.child(
                     div()
                       .flex_none()
-                      .size(6)
+                      .size(DOT.sm)
                       .rounded_full()
                       .bg(t.ansi5 ?? t.accent)
                       .tooltip("Inkognito-Tab (ohne Login)"),
                   ),
                 )
-                .child(svg(tabIcon(tab.kind)).size(11).flex_none())
+                .child(svg(tabIcon(tab.kind)).size(ICON.md).flex_none())
                 .child(
                   div()
-                    .max_w(130)
+                    .max_w(TAB_TITLE_MAX_W)
                     .truncate()
                     .when(!tab.keep, (el) => el.italic())
                     .child(tab.title),
@@ -704,9 +708,13 @@ export default class HwViewer extends View {
                 .child(
                   div()
                     .id(`hw-vtab-close-${tab.id}`)
-                    .px(2)
-                    .rounded(4)
-                    .text_color(t.dim)
+                    .size(ROW.sm)
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded(RADIUS.sm)
+                    .text_size(ICON.md)
+                    .text_color(t.muted)
                     .hover((s) => s.bg(t.raised ?? t.hover).text_color(t.foreground))
                     .on_mouse_down("left", stop)
                     .on_click((_e, evCx) => {
@@ -730,14 +738,13 @@ export default class HwViewer extends View {
           .child(
             h_flex()
               .id("hw-vtab-new-url")
-              .h(24)
-              .px(7)
-              .ml(2)
+              .size(ROW.sm)
+              .ml(SPACE.xxs)
               .flex_none()
               .items_center()
               .justify_center()
-              .rounded(6)
-              .text_size(13)
+              .rounded(RADIUS.md)
+              .text_size(ICON.md)
               .text_color(this.showNewUrlBar ? t.foreground : t.muted)
               .when(this.showNewUrlBar, (el) => el.bg(t.selected))
               .hover((s) => s.bg(t.hover).text_color(t.foreground))
@@ -759,14 +766,14 @@ export default class HwViewer extends View {
       .child(
         h_flex()
           .id("hw-viewer-link-mode")
-          .h(22)
-          .px(6)
+          .h(ROW.sm)
+          .px(SPACE.sm)
           .flex_none()
           .items_center()
-          .rounded(5)
+          .rounded(RADIUS.md)
           .bg(linkMode === "ask" ? t.hover : t.selected)
-          .text_size(10)
-          .text_color(linkMode === "ask" ? t.dim : t.foreground)
+          .map(text("caption"))
+          .text_color(linkMode === "ask" ? t.muted : t.foreground)
           .hover((s) => s.bg(t.selected).text_color(t.foreground))
           .cursor_pointer()
           .tooltip("Standard für Terminal-Links wechseln (Fragen · Intern · Extern)")
@@ -791,33 +798,33 @@ export default class HwViewer extends View {
       .border_color(t.border)
       .child(
         h_flex()
-          .h(34)
-          .px(8)
-          .gap(6)
+          .h(ROW.xl)
+          .px(SPACE.md)
+          .gap(SPACE.sm)
           .items_center()
           .child(
             Input.new(this.newUrlInput)
               .flex_1()
-              .h(24)
-              .px(8)
-              .rounded(6)
+              .h(ROW.sm)
+              .px(SPACE.md)
+              .rounded(RADIUS.md)
               .border_1()
               .border_color(t.input)
               .bg(t.background)
-              .text_size(11.5)
+              .map(text("body"))
               .text_color(t.foreground),
           )
           .child(
             h_flex()
               .id("hw-viewer-new-url-go")
-              .h(24)
-              .px(9)
+              .h(ROW.sm)
+              .px(SPACE.md)
               .flex_none()
               .items_center()
-              .rounded(6)
+              .rounded(RADIUS.md)
               .bg(t.solid)
               .text_color(t.solid_foreground)
-              .text_size(11)
+              .map(text("body"))
               .font_medium()
               .cursor_pointer()
               .hover((s) => s.opacity(0.9))
@@ -827,16 +834,16 @@ export default class HwViewer extends View {
           .child(
             h_flex()
               .id("hw-viewer-new-url-incognito")
-              .h(24)
-              .px(8)
+              .h(ROW.sm)
+              .px(SPACE.md)
               .flex_none()
               .items_center()
-              .rounded(6)
+              .rounded(RADIUS.md)
               .border_1()
               .border_color(t.input)
               .bg(t.hover)
               .text_color(t.foreground)
-              .text_size(11)
+              .map(text("body"))
               .cursor_pointer()
               .hover((s) => s.bg(t.selected))
               .tooltip("Ohne Login im Inkognito-Kontext öffnen")
@@ -846,12 +853,13 @@ export default class HwViewer extends View {
           .child(
             h_flex()
               .id("hw-viewer-new-url-cancel")
-              .size(24)
+              .size(ROW.sm)
               .flex_none()
               .items_center()
               .justify_center()
-              .rounded(6)
-              .text_color(t.dim)
+              .rounded(RADIUS.md)
+              .text_size(ICON.md)
+              .text_color(t.muted)
               .hover((s) => s.bg(t.hover).text_color(t.foreground))
               .cursor_pointer()
               .on_click((_e, evCx) => {
@@ -865,9 +873,9 @@ export default class HwViewer extends View {
       .when(Boolean(this.newUrlError), (el) =>
         el.child(
           div()
-            .px(8)
-            .pb(6)
-            .text_size(10.5)
+            .px(SPACE.md)
+            .pb(SPACE.sm)
+            .map(text("meta"))
             .text_color(t.blocked)
             .child(this.newUrlError),
         ),
@@ -882,20 +890,24 @@ export default class HwViewer extends View {
         .min_h(0)
         .child(
           h_flex()
-            .h(30)
-            .px(6)
-            .gap(4)
+            .h(ROW.lg)
+            .px(SPACE.sm)
+            .gap(SPACE.xs)
             .flex_none()
             .items_center()
             .border_b_1()
             .border_color(t.border)
-            .text_size(11)
+            .map(text("body"))
             .child(
               div()
                 .id("hw-browser-back")
-                .px(5)
-                .py(2)
-                .rounded(4)
+                .size(ROW.sm)
+                .flex()
+                .flex_none()
+                .items_center()
+                .justify_center()
+                .rounded(RADIUS.sm)
+                .text_size(ICON.md)
                 .cursor_pointer()
                 .hover((s) => s.bg(t.hover))
                 .tooltip("Zurück")
@@ -905,9 +917,13 @@ export default class HwViewer extends View {
             .child(
               div()
                 .id("hw-browser-forward")
-                .px(5)
-                .py(2)
-                .rounded(4)
+                .size(ROW.sm)
+                .flex()
+                .flex_none()
+                .items_center()
+                .justify_center()
+                .rounded(RADIUS.sm)
+                .text_size(ICON.md)
                 .cursor_pointer()
                 .hover((s) => s.bg(t.hover))
                 .tooltip("Vorwärts")
@@ -917,9 +933,13 @@ export default class HwViewer extends View {
             .child(
               div()
                 .id("hw-browser-reload")
-                .px(5)
-                .py(2)
-                .rounded(4)
+                .size(ROW.sm)
+                .flex()
+                .flex_none()
+                .items_center()
+                .justify_center()
+                .rounded(RADIUS.sm)
+                .text_size(ICON.md)
                 .cursor_pointer()
                 .hover((s) => s.bg(t.hover))
                 .tooltip("Neu laden")
@@ -932,13 +952,13 @@ export default class HwViewer extends View {
             .child(
               Input.new(this.browserUrlInput)
                 .flex_1()
-                .h(22)
-                .px(6)
-                .rounded(5)
+                .h(ROW.sm)
+                .px(SPACE.sm)
+                .rounded(RADIUS.md)
                 .border_1()
                 .border_color(t.input)
                 .bg(t.surface ?? t.chrome)
-                .text_size(11)
+                .map(text("body"))
                 .text_color(t.foreground),
             )
             .when(Boolean(tab.incognito), (el) =>
@@ -946,12 +966,12 @@ export default class HwViewer extends View {
                 .child(
                   div()
                     .flex_none()
-                    .px(6)
-                    .py(2)
-                    .rounded(4)
+                    .px(SPACE.sm)
+                    .py(SPACE.xxs)
+                    .rounded(RADIUS.sm)
                     .border_1()
                     .border_color(t.ansi5 ?? t.accent)
-                    .text_size(10)
+                    .map(text("caption"))
                     .font_medium()
                     .text_color(t.ansi5 ?? t.accent)
                     .child("Inkognito"),
@@ -959,9 +979,9 @@ export default class HwViewer extends View {
                 .child(
                   div()
                     .id("hw-browser-incognito-reset")
-                    .px(6)
-                    .py(2)
-                    .rounded(4)
+                    .px(SPACE.sm)
+                    .py(SPACE.xxs)
+                    .rounded(RADIUS.sm)
                     .flex_none()
                     .bg(t.hover)
                     .cursor_pointer()
@@ -982,9 +1002,9 @@ export default class HwViewer extends View {
               el.child(
                 div()
                   .id("hw-browser-open-incognito")
-                  .px(6)
-                  .py(2)
-                  .rounded(4)
+                  .px(SPACE.sm)
+                  .py(SPACE.xxs)
+                  .rounded(RADIUS.sm)
                   .flex_none()
                   .bg(t.hover)
                   .cursor_pointer()
@@ -1007,9 +1027,9 @@ export default class HwViewer extends View {
             .child(
               div()
                 .id("hw-browser-ext")
-                .px(6)
-                .py(2)
-                .rounded(4)
+                .px(SPACE.sm)
+                .py(SPACE.xxs)
+                .rounded(RADIUS.sm)
                 .flex_none()
                 .bg(t.hover)
                 .cursor_pointer()
@@ -1021,20 +1041,20 @@ export default class HwViewer extends View {
         )
         .child(
           !content || content.loading
-            ? div().p(12).text_color(t.dim).text_size(12).child("Starte interaktiven Browser…")
+            ? div().p(SPACE.lg).text_color(t.muted).map(text("meta")).child("Starte interaktiven Browser…")
             : content.error
               ? v_flex()
-                  .p(14)
-                  .gap(8)
-                  .child(div().text_color(t.blocked).text_size(12).child(content.error))
+                  .p(SPACE.xl)
+                  .gap(SPACE.md)
+                  .child(div().text_color(t.blocked).map(text("meta")).child(content.error))
                   .child(
                     div()
                       .id("hw-viewer-open-ext-err")
-                      .px(10)
-                      .py(5)
-                      .rounded(6)
+                      .px(SPACE.lg)
+                      .py(SPACE.sm)
+                      .rounded(RADIUS.md)
                       .bg(t.raised ?? t.hover)
-                      .text_size(11.5)
+                      .map(text("body"))
                       .cursor_pointer()
                       .on_click(() => this.openExternally(tab.target))
                       .child("Extern öffnen"),
@@ -1121,28 +1141,28 @@ export default class HwViewer extends View {
                           .absolute()
                           .inset_0()
                           .child(image(content.relPath).size_full())
-                      : div().p(12).text_color(t.dim).text_size(12).child("Lade Seite…"),
+                      : div().p(SPACE.lg).text_color(t.muted).map(text("meta")).child("Lade Seite…"),
                   ),
         );
     }
 
     if (!content || content.loading) {
-      return div().p(12).text_color(t.dim).text_size(12).child("Lade Vorschau…");
+      return div().p(SPACE.lg).text_color(t.muted).map(text("meta")).child("Lade Vorschau…");
     }
     if (content.error) {
       return v_flex()
-        .p(14)
-        .gap(8)
-        .child(div().text_color(t.blocked).text_size(12).child(content.error))
+        .p(SPACE.xl)
+        .gap(SPACE.md)
+        .child(div().text_color(t.blocked).map(text("meta")).child(content.error))
         .when(!tab.machine, (el) =>
           el.child(
             div()
               .id("hw-viewer-open-ext-err")
-              .px(10)
-              .py(5)
-              .rounded(6)
+              .px(SPACE.lg)
+              .py(SPACE.sm)
+              .rounded(RADIUS.md)
               .bg(t.raised ?? t.hover)
-              .text_size(11.5)
+              .map(text("body"))
               .cursor_pointer()
               .on_click(() => this.openExternally(tab.target))
               .child("Extern öffnen"),
@@ -1156,20 +1176,25 @@ export default class HwViewer extends View {
         .min_h(0)
         .child(
           h_flex()
-            .h(28)
-            .px(8)
-            .gap(6)
+            .h(ROW.md)
+            .px(SPACE.md)
+            .gap(SPACE.sm)
             .flex_none()
             .items_center()
             .border_b_1()
             .border_color(t.border)
-            .text_size(11)
+            .map(text("meta"))
             .child(div().flex_1().truncate().text_color(t.muted).child(tab.target))
             .child(
               div()
                 .id("hw-img-zoom-out")
-                .px(5)
-                .rounded(4)
+                .size(ROW.sm)
+                .flex()
+                .flex_none()
+                .items_center()
+                .justify_center()
+                .rounded(RADIUS.sm)
+                .text_size(ICON.md)
                 .cursor_pointer()
                 .hover((s) => s.bg(t.hover))
                 .on_click((_e, evCx) => {
@@ -1180,12 +1205,17 @@ export default class HwViewer extends View {
                 })
                 .child("−"),
             )
-            .child(div().text_color(t.dim).child(`${Math.round(tab.zoom * 100)}%`))
+            .child(div().text_color(t.muted).child(`${Math.round(tab.zoom * 100)}%`))
             .child(
               div()
                 .id("hw-img-zoom-in")
-                .px(5)
-                .rounded(4)
+                .size(ROW.sm)
+                .flex()
+                .flex_none()
+                .items_center()
+                .justify_center()
+                .rounded(RADIUS.sm)
+                .text_size(ICON.md)
                 .cursor_pointer()
                 .hover((s) => s.bg(t.hover))
                 .on_click((_e, evCx) => {
@@ -1201,7 +1231,7 @@ export default class HwViewer extends View {
           v_flex()
             .flex_1()
             .min_h(0)
-            .p(8)
+            .p(SPACE.md)
             .overflow_y_scrollbar()
             .mode("hover")
             .track_scroll(this.scroll)
@@ -1215,19 +1245,24 @@ export default class HwViewer extends View {
         .min_h(0)
         .child(
           h_flex()
-            .h(28)
-            .px(8)
-            .gap(6)
+            .h(ROW.md)
+            .px(SPACE.md)
+            .gap(SPACE.sm)
             .flex_none()
             .items_center()
             .border_b_1()
             .border_color(t.border)
-            .text_size(11)
+            .map(text("meta"))
             .child(
               div()
                 .id("hw-pdf-prev")
-                .px(6)
-                .rounded(4)
+                .size(ROW.sm)
+                .flex()
+                .flex_none()
+                .items_center()
+                .justify_center()
+                .rounded(RADIUS.sm)
+                .text_size(ICON.md)
                 .cursor_pointer()
                 .hover((s) => s.bg(t.hover))
                 .on_click((_e, evCx) => {
@@ -1247,8 +1282,13 @@ export default class HwViewer extends View {
             .child(
               div()
                 .id("hw-pdf-next")
-                .px(6)
-                .rounded(4)
+                .size(ROW.sm)
+                .flex()
+                .flex_none()
+                .items_center()
+                .justify_center()
+                .rounded(RADIUS.sm)
+                .text_size(ICON.md)
                 .cursor_pointer()
                 .hover((s) => s.bg(t.hover))
                 .on_click((_e, evCx) => {
@@ -1264,8 +1304,9 @@ export default class HwViewer extends View {
             .child(
               div()
                 .id("hw-pdf-mode")
-                .px(6)
-                .rounded(4)
+                .px(SPACE.sm)
+                .rounded(RADIUS.sm)
+                .map(text("body"))
                 .cursor_pointer()
                 .bg(t.hover)
                 .on_click((_e, evCx) => {
@@ -1281,14 +1322,14 @@ export default class HwViewer extends View {
           v_flex()
             .flex_1()
             .min_h(0)
-            .p(8)
+            .p(SPACE.md)
             .overflow_y_scrollbar()
             .mode("hover")
             .track_scroll(this.scroll)
             .child(
               tab.pdfMode === "text"
                 ? div()
-                    .text_size(12)
+                    .map(text("body"))
                     .text_color(t.foreground)
                     .child(content.pdfText || "Kein extrahierbarer Text.")
                 : content.relPath
@@ -1304,20 +1345,21 @@ export default class HwViewer extends View {
         .min_h(0)
         .child(
           h_flex()
-            .h(28)
-            .px(8)
-            .gap(6)
+            .h(ROW.md)
+            .px(SPACE.md)
+            .gap(SPACE.sm)
             .flex_none()
             .items_center()
             .border_b_1()
             .border_color(t.border)
-            .text_size(11)
+            .map(text("meta"))
             .child(div().flex_1().truncate().text_color(t.muted).child(tab.target))
             .child(
               div()
                 .id("hw-md-toggle")
-                .px(6)
-                .rounded(4)
+                .px(SPACE.sm)
+                .rounded(RADIUS.sm)
+                .map(text("body"))
                 .cursor_pointer()
                 .bg(t.hover)
                 .on_click((_e, evCx) => {
@@ -1331,13 +1373,13 @@ export default class HwViewer extends View {
           v_flex()
             .flex_1()
             .min_h(0)
-            .p(10)
+            .p(SPACE.lg)
             .overflow_y_scrollbar()
             .mode("hover")
             .track_scroll(this.scroll)
             .child(
               tab.markdownRaw && content.editorState
-                ? Editor.new(content.editorState).h(600)
+                ? Editor.new(content.editorState).h(RAW_EDITOR_H)
                 : TextView.markdown(`hw-md-${tab.id}`, content.text || "").selectable(true),
             ),
         );
@@ -1349,20 +1391,20 @@ export default class HwViewer extends View {
         .min_h(0)
         .child(
           h_flex()
-            .h(28)
-            .px(8)
-            .gap(6)
+            .h(ROW.md)
+            .px(SPACE.md)
+            .gap(SPACE.sm)
             .flex_none()
             .items_center()
             .border_b_1()
             .border_color(t.border)
-            .text_size(11)
+            .map(text("meta"))
             .child(div().flex_1().truncate().text_color(t.muted).child(tab.target))
             .when(Boolean(tab.line), (el) =>
               el.child(div().text_color(t.accent).child(`:${tab.line}`)),
             )
             .when(Boolean(content.truncated), (el) =>
-              el.child(div().text_color(t.dim).child("(gekürzt)")),
+              el.child(div().text_color(t.muted).child("(gekürzt)")),
             ),
         )
         .child(div().flex_1().min_h(0).child(Editor.new(content.editorState).size_full()));
@@ -1370,12 +1412,13 @@ export default class HwViewer extends View {
 
     // Binary metadata fallback
     return v_flex()
-      .p(16)
-      .gap(8)
-      .text_size(12)
-      .child(div().font_semibold().text_color(t.foreground).child(tab.title))
+      .p(SPACE.xl)
+      .gap(SPACE.md)
+      .map(text("body"))
+      .child(div().map(text("title")).font_semibold().text_color(t.foreground).child(tab.title))
       .child(
         div()
+          .map(text("meta"))
           .text_color(t.muted)
           .child(`Binärdatei${content.size !== null ? ` · ${formatBytes(content.size)}` : ""}`),
       )
@@ -1383,9 +1426,9 @@ export default class HwViewer extends View {
         el.child(
           div()
             .id("hw-viewer-open-ext-bin")
-            .px(10)
-            .py(5)
-            .rounded(6)
+            .px(SPACE.lg)
+            .py(SPACE.sm)
+            .rounded(RADIUS.md)
             .bg(t.raised ?? t.hover)
             .cursor_pointer()
             .on_click(() => this.openExternally(tab.target))
@@ -1429,10 +1472,10 @@ export default class HwViewer extends View {
       .track_focus(this.focus)
       .w_full()
       .min_h(0)
-      .p(6)
-      .gap(2)
+      .p(SPACE.sm)
+      .gap(SPACE.xxs)
       .bg(t.popover)
-      .text_size(12)
+      .map(text("body"))
       .on_key_down((e, evCx) => {
         if (e.key === "escape") {
           if (!checking()) closeOverlay(opts.overlay);
@@ -1448,10 +1491,10 @@ export default class HwViewer extends View {
       })
       .child(
         div()
-          .px(8)
-          .py(4)
-          .text_size(10.5)
-          .text_color(t.dim)
+          .px(SPACE.md)
+          .py(SPACE.xs)
+          .map(text("meta"))
+          .text_color(t.muted)
           .truncate()
           .child(url || "Link öffnen"),
       )
@@ -1459,10 +1502,10 @@ export default class HwViewer extends View {
         actions.map((item, idx) =>
           h_flex()
             .id(`hw-link-chooser-${item.key}`)
-            .h(30)
-            .px(8)
-            .gap(8)
-            .rounded(7)
+            .h(ROW.lg)
+            .px(SPACE.md)
+            .gap(SPACE.md)
+            .rounded(RADIUS.md)
             .flex_none()
             .items_center()
             .text_color(t.foreground)
@@ -1472,7 +1515,7 @@ export default class HwViewer extends View {
             .on_click(item.run)
             .child(
               h_flex()
-                .w(14)
+                .w(ICON.md)
                 .flex_none()
                 .items_center()
                 .justify_center()
@@ -1482,32 +1525,33 @@ export default class HwViewer extends View {
             .child(div().flex_1().min_w(0).truncate().child(item.label)),
         ),
       )
-      .child(div().h(1).my(4).mx(6).bg(t.border))
+      .child(div().h(1).my(SPACE.xs).mx(SPACE.sm).bg(t.border))
       .child(
         div()
-          .px(8)
-          .pb(2)
-          .text_size(10)
-          .text_color(t.dim)
+          .px(SPACE.md)
+          .pb(SPACE.xxs)
+          .map(text("meta"))
+          .font_medium()
+          .text_color(t.muted)
           .child("Standard für Links"),
       )
       .child(
         h_flex()
-          .px(6)
-          .pb(2)
-          .gap(4)
+          .px(SPACE.sm)
+          .pb(SPACE.xxs)
+          .gap(SPACE.xs)
           .children(
             LINK_MODES.map((m) =>
               h_flex()
                 .id(`hw-link-mode-set-${m}`)
                 .flex_1()
-                .h(24)
+                .h(ROW.sm)
                 .items_center()
                 .justify_center()
-                .rounded(5)
+                .rounded(RADIUS.md)
                 .bg(currentMode === m ? t.selected : t.hover)
-                .text_size(10)
-                .text_color(currentMode === m ? t.foreground : t.dim)
+                .map(text("caption"))
+                .text_color(currentMode === m ? t.foreground : t.muted)
                 .hover((s) => s.bg(t.selected).text_color(t.foreground))
                 .cursor_pointer()
                 .on_click((_e, evCx) => {
@@ -1534,58 +1578,58 @@ export default class HwViewer extends View {
         .size_full()
         .items_center()
         .justify_center()
-        .p(20)
+        .p(SPACE.xxl)
         .bg(t.background)
         .child(
           v_flex()
             .w_full()
-            .max_w(380)
-            .gap(10)
-            .p(16)
-            .rounded(10)
+            .max_w(EMPTY_CARD_MAX_W)
+            .gap(SPACE.lg)
+            .p(SPACE.xl)
+            .rounded(RADIUS.lg)
             .bg(t.raised ?? t.chrome)
             .border_1()
             .border_color(t.border)
             .child(
               div()
-                .text_size(13)
+                .map(text("title"))
                 .font_semibold()
                 .text_color(t.foreground)
                 .child("Browser & Vorschau"),
             )
             .child(
               div()
-                .text_size(11.5)
-                .text_color(t.dim)
+                .map(text("meta"))
+                .text_color(t.muted)
                 .child("URL direkt öffnen, Datei wählen oder Link im Terminal anklicken."),
             )
             .child(
               h_flex()
-                .gap(6)
+                .gap(SPACE.sm)
                 .items_center()
                 .child(
                   Input.new(this.newUrlInput)
                     .flex_1()
-                    .h(30)
-                    .px(10)
-                    .rounded(7)
+                    .h(ROW.lg)
+                    .px(SPACE.lg)
+                    .rounded(RADIUS.md)
                     .border_1()
                     .border_color(t.input)
                     .bg(t.background)
-                    .text_size(12)
+                    .map(text("body"))
                     .text_color(t.foreground),
                 )
                 .child(
                   h_flex()
                     .id("hw-viewer-empty-url-go")
-                    .h(30)
-                    .px(12)
+                    .h(ROW.lg)
+                    .px(SPACE.lg)
                     .flex_none()
                     .items_center()
-                    .rounded(7)
+                    .rounded(RADIUS.md)
                     .bg(t.solid)
                     .text_color(t.solid_foreground)
-                    .text_size(11.5)
+                    .map(text("body"))
                     .font_medium()
                     .cursor_pointer()
                     .hover((s) => s.opacity(0.9))
@@ -1595,16 +1639,16 @@ export default class HwViewer extends View {
                 .child(
                   h_flex()
                     .id("hw-viewer-empty-url-incognito")
-                    .h(30)
-                    .px(10)
+                    .h(ROW.lg)
+                    .px(SPACE.lg)
                     .flex_none()
                     .items_center()
-                    .rounded(7)
+                    .rounded(RADIUS.md)
                     .border_1()
                     .border_color(t.input)
                     .bg(t.hover)
                     .text_color(t.foreground)
-                    .text_size(11.5)
+                    .map(text("body"))
                     .cursor_pointer()
                     .hover((s) => s.bg(t.selected))
                     .tooltip("Ohne Login im Inkognito-Kontext öffnen")
@@ -1613,7 +1657,7 @@ export default class HwViewer extends View {
                 ),
             )
             .when(Boolean(this.newUrlError), (el) =>
-              el.child(div().text_size(11).text_color(t.blocked).child(this.newUrlError)),
+              el.child(div().map(text("meta")).text_color(t.blocked).child(this.newUrlError)),
             ),
         );
     }
