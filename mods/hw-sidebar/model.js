@@ -5,7 +5,7 @@ import { buildFolderSections, parseSpaceFolders } from "./folders.js";
 export const SIDEBAR_ID = "sidebar";
 export const MARGIN_ID = "sheet-left-margin";
 export const QUEUE_NODE_ID = "queue";
-export const DEFAULT_SIDEBAR_WIDTH = 268;
+export const DEFAULT_SIDEBAR_WIDTH = 288;
 export const EXPANDED_MIN = 160;
 
 export function expanded(width) {

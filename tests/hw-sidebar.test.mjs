@@ -50,14 +50,14 @@ import {
 } from "../mods/hw-sidebar/model.js";
 
 describe("hw-sidebar width and toggle contract", () => {
-  it("matches sheet-tabs constants, thresholds, and persistence keys", () => {
+  it("matches sheet-tabs thresholds and persistence keys with the 288 px default width", () => {
     assert.equal(SIDEBAR_ID, "sidebar");
     assert.equal(MARGIN_ID, "sheet-left-margin");
-    assert.equal(DEFAULT_SIDEBAR_WIDTH, 268);
+    assert.equal(DEFAULT_SIDEBAR_WIDTH, 288);
     assert.equal(EXPANDED_MIN, 160);
 
     assert.equal(expanded(160), true);
-    assert.equal(expanded(268), true);
+    assert.equal(expanded(288), true);
     assert.equal(expanded(159), false);
     assert.equal(expanded(44), false);
     assert.equal(expanded(undefined), false);
@@ -186,7 +186,7 @@ describe("hw-sidebar width and toggle contract", () => {
         platform: "linux",
       }),
       [
-        { type: "run", name: "layout.resize", args: { id: "sidebar", px: 268 } },
+        { type: "run", name: "layout.resize", args: { id: "sidebar", px: 288 } },
       ],
     );
   });
@@ -676,7 +676,7 @@ describe("hw-sidebar prompt queue sync helpers", () => {
       id: "root",
       type: "row",
       floating: [queueNode],
-      children: [{ id: "sidebar", size: { px: 268 } }],
+      children: [{ id: "sidebar", size: { px: 288 } }],
     };
   }
 

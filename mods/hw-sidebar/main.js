@@ -127,19 +127,20 @@ import {
   parseMachineTelemetryOutput,
   telemetryTone,
 } from "./telemetry.js";
+import { DOT, FONT, ICON, RADIUS, ROW, SPACE, text } from "./style.js";
 
-const RAIL_CELL = 32;
+const RAIL_CELL = ROW.lg;
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 const FOLDERS_KEY = "space.folders";
 const FORGE_OPEN_KEY = "hw.forge.open";
 const FORGE_REPO_UNREAD_KEY = "hw.forge.repoUnread";
 const FORGE_SUMMARY_KEY = "hw.forge.summary";
 
-function folderStatusDot(t, status, size = 7) {
+function folderStatusDot(t, status, size = DOT.md) {
   if (!status) return null;
   if (status === "working") {
     return svg("mods/workspace-chrome/spinner.svg")
-      .size(Math.max(10, size + 3))
+      .size(ICON.sm)
       .flex_none()
       .text_color(t.working)
       .spin(900);
@@ -148,6 +149,10 @@ function folderStatusDot(t, status, size = 7) {
   if (status === "blocked") return dot.bg(t.blocked);
   if (status === "done") return dot.bg(t.done);
   return dot.border(1.5).border_color(t.idle ?? t.dim);
+}
+
+function indentAt(level) {
+  return SPACE.md + level * ICON.sm;
 }
 
 function icon(name, size) {
@@ -232,23 +237,23 @@ function appIcon(program, size, t) {
 function statusMark(t, status, compact = false) {
   if (status === "blocked") {
     return h_flex()
-      .h(18)
-      .px(compact ? 4 : 6)
+      .h(ROW.xs)
+      .px(compact ? SPACE.xs : SPACE.sm)
       .flex_none()
       .items_center()
       .justify_center()
-      .rounded(5)
+      .rounded(RADIUS.md)
       .bg(alphaHex(t.blocked, "26"))
       .text_color(t.blocked)
-      .text_size(10.5)
-      .font_semibold()
+      .map(text("caption"))
+      .font_medium()
       .child(compact ? "!" : "Needs you");
   }
-  const slot = h_flex().w(14).flex_none().items_center().justify_center();
+  const slot = h_flex().w(ICON.sm).flex_none().items_center().justify_center();
   if (status === "working") {
-    return slot.child(svg("mods/workspace-chrome/spinner.svg").size(12).text_color(t.working).spin(900));
+    return slot.child(svg("mods/workspace-chrome/spinner.svg").size(ICON.sm).text_color(t.working).spin(900));
   }
-  const dot = div().size(7).rounded_full();
+  const dot = div().size(DOT.md).rounded_full();
   if (status === "idle") return slot.child(dot.border(1.5).border_color(t.idle ?? t.dim));
   if (status === "done") return slot.child(dot.bg(t.done));
   return slot;
@@ -257,29 +262,29 @@ function statusMark(t, status, compact = false) {
 function renderSpaceMark(mark, compact) {
   if (mark.kind === "emoji") {
     return h_flex()
-      .w(compact ? 18 : 16)
+      .w(ICON.lg)
       .flex_none()
       .items_center()
       .justify_center()
-      .child(div().text_size(compact ? 14 : 13).child(mark.text));
+      .child(div().map(text(compact ? "title" : "body")).child(mark.text));
   }
   if (mark.kind === "color") {
     return h_flex()
-      .w(compact ? 18 : 15)
+      .w(ICON.lg)
       .flex_none()
       .items_center()
       .justify_center()
-      .child(div().size(compact ? 11 : 9).rounded(compact ? 4 : 3).bg(mark.fill));
+      .child(div().size(compact ? ICON.sm : DOT.md).rounded(RADIUS.sm).bg(mark.fill));
   }
   return h_flex()
-    .size(18)
+    .size(ICON.lg)
     .flex_none()
-    .rounded(5)
+    .rounded(RADIUS.sm)
     .bg(mark.fill)
     .items_center()
     .justify_center()
-    .text_size(10.5)
-    .font_bold()
+    .map(text("caption"))
+    .font_medium()
     .text_color(mark.fg)
     .child(mark.text);
 }
@@ -685,30 +690,30 @@ export default class HwSidebar extends View {
   button(t, id, glyph, label, action) {
     return h_flex()
       .id(id)
-      .size(26)
+      .size(ROW.md)
       .flex_none()
       .items_center()
       .justify_center()
-      .rounded(7)
-      .text_color(t.dim)
+      .rounded(RADIUS.md)
+      .text_color(t.muted)
       .hover((s) => s.bg(t.hover).text_color(t.foreground))
       .cursor_pointer()
       .tooltip(label)
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
       .on_click(action)
-      .child(icon(glyph, 15));
+      .child(icon(glyph, ICON.md));
   }
 
   heading(t, title) {
     return h_flex()
-      .h(30)
+      .h(ROW.lg)
       .flex_none()
-      .px(8)
+      .px(SPACE.md)
       .items_center()
       .justify_between()
-      .text_size(11.5)
+      .map(text("meta"))
       .font_medium()
-      .text_color(t.dim)
+      .text_color(t.muted)
       .child(title);
   }
 
@@ -717,24 +722,24 @@ export default class HwSidebar extends View {
     const hint = formatShortcut(rawKeys, mac);
     return h_flex()
       .id("hw-palette-trigger")
-      .h(28)
+      .h(ROW.md)
       .flex_1()
       .min_w(0)
       .items_center()
-      .px(9)
-      .gap(8)
-      .rounded(7)
+      .px(SPACE.md)
+      .gap(SPACE.md)
+      .rounded(RADIUS.md)
       .bg(t.hover)
-      .text_color(t.dim)
+      .text_color(t.muted)
       .hover((s) => s.bg(t.selected).text_color(t.foreground))
       .cursor_pointer()
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
       .on_click(() => {
         if (!checking()) run("app.palette");
       })
-      .child(icon("search", 14))
-      .child(div().flex_1().min_w(0).truncate().text_size(12.5).child("Search or run"))
-      .when(Boolean(hint) && width >= 210, (el) => el.child(div().flex_none().text_size(11).child(hint)));
+      .child(icon("search", ICON.md))
+      .child(div().flex_1().min_w(0).truncate().map(text("body")).child("Search or run"))
+      .when(Boolean(hint) && width >= 210, (el) => el.child(div().flex_none().map(text("caption")).child(hint)));
   }
 
   renderTop(t, narrow, mac, width) {
@@ -742,14 +747,14 @@ export default class HwSidebar extends View {
     const label = narrow ? "Expand sidebar" : mode === "hide" ? "Hide sidebar" : "Fold sidebar";
     const toggle = this.button(t, "hw-sidebar-toggle", "sidebar", label, () => this.toggleSidebar());
     if (narrow) {
-      return h_flex().size_full().pt(11).items_center().justify_center().child(toggle);
+      return h_flex().size_full().pt(SPACE.lg).items_center().justify_center().child(toggle);
     }
     return h_flex()
       .size_full()
-      .pt(11)
-      .pl(10)
-      .pr(8)
-      .gap(3)
+      .pt(SPACE.lg)
+      .pl(SPACE.md)
+      .pr(SPACE.md)
+      .gap(SPACE.xs)
       .items_center()
       .child(this.paletteTrigger(t, mac, width))
       .child(toggle);
@@ -757,14 +762,14 @@ export default class HwSidebar extends View {
 
   renderHelperRow(t, parentAddress, helper, compact) {
     const term = helper.terminal;
-    const pic = appIcon(term.program, 13, t);
+    const pic = appIcon(term.program, ICON.sm, t);
     const label = term.name || term.template || term.program?.name || term.address;
     return h_flex()
       .id(`hw-helper-${parentAddress}-${term.address}`)
-      .h(24)
-      .pl(compact ? 22 : 28)
-      .pr(8)
-      .rounded(6)
+      .h(ROW.sm)
+      .pl(compact ? indentAt(1) : indentAt(1) + SPACE.sm)
+      .pr(SPACE.md)
+      .rounded(RADIUS.md)
       .flex_none()
       .items_center()
       .hover((s) => s.bg(t.hover))
@@ -777,16 +782,16 @@ export default class HwSidebar extends View {
           div()
             .self_start()
             .mt(-4)
-            .w(9)
-            .h(16)
-            .mr(3)
+            .w(SPACE.md)
+            .h(ROW.xs)
+            .mr(SPACE.xs)
             .flex_none()
             .when(Boolean(line), (el) => el.border_l(1.5).border_color(t.input))
             .when(line === "└" || line === "├", (el) => el.border_b(1.5).rounded_bl(5)),
         ),
       )
-      .when(Boolean(pic), (el) => el.child(div().mr(6).child(pic)))
-      .child(div().flex_1().min_w(0).truncate().text_size(12).text_color(t.muted).child(label))
+      .when(Boolean(pic), (el) => el.child(div().mr(SPACE.sm).child(pic)))
+      .child(div().flex_1().min_w(0).truncate().map(text("meta")).text_color(t.muted).child(label))
       .child(statusMark(t, helper.status, compact));
   }
 
@@ -836,10 +841,10 @@ export default class HwSidebar extends View {
       .track_focus(this.focus)
       .w_full()
       .min_h(0)
-      .p(6)
-      .gap(2)
+      .p(SPACE.sm)
+      .gap(SPACE.xxs)
       .bg(t.popover)
-      .text_size(12.5)
+      .map(text("body"))
       .on_key_down((e, cx) => {
         if (e.key === "escape") {
           if (!checking()) closeOverlay(opts.overlay);
@@ -848,11 +853,11 @@ export default class HwSidebar extends View {
       })
       .child(
         div()
-          .px(8)
-          .py(4)
-          .text_size(11)
+          .px(SPACE.md)
+          .py(SPACE.xs)
+          .map(text("meta"))
           .font_medium()
-          .text_color(t.dim)
+          .text_color(t.muted)
           .truncate()
           .child(`Farbe: ${opts.label ?? machineKey}`),
       )
@@ -860,30 +865,30 @@ export default class HwSidebar extends View {
         MACHINE_PALETTE.map((entry) =>
           h_flex()
             .id(`hw-machine-color-${entry.id}`)
-            .h(28)
-            .px(8)
-            .gap(8)
-            .rounded(7)
+            .h(ROW.md)
+            .px(SPACE.md)
+            .gap(SPACE.md)
+            .rounded(RADIUS.md)
             .flex_none()
             .items_center()
             .text_color(t.foreground)
             .hover((s) => s.bg(t.hover))
             .cursor_pointer()
             .on_click(() => pick(entry.id))
-            .child(div().size(10).rounded_full().flex_none().bg(entry.hex))
+            .child(div().size(ICON.sm).rounded_full().flex_none().bg(entry.hex))
             .child(div().flex_1().child(entry.label))
             .when(current?.toLowerCase() === entry.hex.toLowerCase(), (el) =>
-              el.child(icon("check", 13).text_color(t.accent)),
+              el.child(icon("check", ICON.md).text_color(t.accent)),
             ),
         ),
       )
       .child(
         h_flex()
           .id("hw-machine-color-reset")
-          .h(28)
-          .px(8)
-          .gap(8)
-          .rounded(7)
+          .h(ROW.md)
+          .px(SPACE.md)
+          .gap(SPACE.md)
+          .rounded(RADIUS.md)
           .flex_none()
           .items_center()
           .text_color(t.muted)
@@ -892,14 +897,14 @@ export default class HwSidebar extends View {
           .on_click(() => pick(null))
           .child(div().flex_1().child("Standard zurücksetzen")),
       )
-      .child(div().h(1).my(2).bg(t.border))
+      .child(div().h(1).my(SPACE.xxs).bg(t.border))
       .child(
         h_flex()
           .id("hw-machine-clear-folders")
-          .h(28)
-          .px(8)
-          .gap(8)
-          .rounded(7)
+          .h(ROW.md)
+          .px(SPACE.md)
+          .gap(SPACE.md)
+          .rounded(RADIUS.md)
           .flex_none()
           .items_center()
           .text_color(t.blocked)
@@ -910,16 +915,16 @@ export default class HwSidebar extends View {
             this.clearManualFoldersOnMachine(targetMachine);
             closeOverlay(opts.overlay);
           })
-          .child(icon("x", 13).text_color(t.blocked))
+          .child(icon("x", ICON.md).text_color(t.blocked))
           .child(div().flex_1().child("Manuelle Ordner leeren")),
       )
       .child(
         h_flex()
           .id("hw-machine-close-idle-spaces")
-          .h(28)
-          .px(8)
-          .gap(8)
-          .rounded(7)
+          .h(ROW.md)
+          .px(SPACE.md)
+          .gap(SPACE.md)
+          .rounded(RADIUS.md)
           .flex_none()
           .items_center()
           .text_color(idleCount > 0 ? t.blocked : t.dim)
@@ -935,14 +940,14 @@ export default class HwSidebar extends View {
                 closeOverlay(opts.overlay);
               }),
           )
-          .child(icon("x", 13).text_color(idleCount > 0 ? t.blocked : t.dim))
+          .child(icon("x", ICON.md).text_color(idleCount > 0 ? t.blocked : t.dim))
           .child(div().flex_1().truncate().child(`Spaces ohne Agent schließen (${idleCount})`)),
       );
   }
 
   renderAgentRow(t, entry, now, { nestedUnderSpace = false, compact = false, machineColor = null, machineLabel = null, showMachinePill = false, indent = null } = {}) {
     const { agent, helpers, folded, forced } = entry;
-    const pic = appIcon(agent.program, 14, t);
+    const pic = appIcon(agent.program, ICON.md, t);
     const title = nestedUnderSpace
       ? agent.tab_name || agent.title || agent.program?.name || agent.address
       : agent.space_name || agent.tab_name || agent.title || agent.address;
@@ -962,11 +967,11 @@ export default class HwSidebar extends View {
     const row = h_flex()
       .id(`hw-agent-${nestedUnderSpace ? "space-" : ""}${agent.address}`)
       .relative()
-      .h(nestedUnderSpace ? 26 : 30)
-      .pl(indent !== null ? indent : nestedUnderSpace ? 24 : machineColor ? 11 : 8)
-      .pr(8)
-      .gap(6)
-      .rounded(7)
+      .h(nestedUnderSpace ? ROW.md : ROW.lg)
+      .pl(indent !== null ? indent : nestedUnderSpace ? indentAt(1) : machineColor ? SPACE.lg : indentAt(0))
+      .pr(SPACE.md)
+      .gap(SPACE.sm)
+      .rounded(RADIUS.md)
       .flex_none()
       .items_center()
       .when(agent.focused, (el) => el.bg(t.selected))
@@ -984,7 +989,7 @@ export default class HwSidebar extends View {
             .top(4)
             .bottom(4)
             .w(2.5)
-            .rounded(2)
+            .rounded(RADIUS.sm)
             .bg(machineColor),
         ),
       )
@@ -994,28 +999,28 @@ export default class HwSidebar extends View {
           .flex_1()
           .min_w(0)
           .items_center()
-          .gap(4)
+          .gap(SPACE.xs)
           .child(
             div()
               .min_w(0)
               .truncate()
-              .text_size(nestedUnderSpace ? 12 : 12.5)
+              .map(text("body"))
               .text_color(agent.status === "idle" && !agent.focused ? t.muted : t.foreground)
               .child(title),
           )
           .when(Boolean(detail), (el) =>
-            el.child(div().flex_1().min_w(0).truncate().text_size(11.5).text_color(t.dim).child(`· ${detail}`)),
+            el.child(div().flex_1().min_w(0).truncate().map(text("meta")).text_color(t.muted).child(`· ${detail}`)),
           ),
       )
       .when(showMachinePill && Boolean(machineLabel) && Boolean(machineColor), (el) =>
         el.child(
           div()
             .flex_none()
-            .h(16)
-            .px(4)
-            .rounded(4)
+            .h(ROW.xs)
+            .px(SPACE.xs)
+            .rounded(RADIUS.sm)
             .bg(alphaHex(machineColor, "22"))
-            .text_size(9.5)
+            .map(text("caption"))
             .font_medium()
             .text_color(machineColor)
             .flex()
@@ -1027,14 +1032,14 @@ export default class HwSidebar extends View {
         el.child(
           h_flex()
             .id(`hw-helper-fold-${agent.address}`)
-            .h(18)
-            .px(3)
-            .gap(2)
-            .rounded(4)
+            .h(ROW.xs)
+            .px(SPACE.xs)
+            .gap(SPACE.xxs)
+            .rounded(RADIUS.sm)
             .flex_none()
             .items_center()
-            .text_size(11)
-            .text_color(folded ? helperColor : t.dim)
+            .map(text("caption"))
+            .text_color(folded ? helperColor : t.muted)
             .when(!forced, (btn) =>
               btn
                 .cursor_pointer()
@@ -1045,12 +1050,12 @@ export default class HwSidebar extends View {
                 })
                 .tooltip(folded ? "Show helpers" : "Hide helpers"),
             )
-            .child(icon(folded ? "chevron-right" : "chevron-down", 10))
+            .child(icon(folded ? "chevron-right" : "chevron-down", ICON.sm))
             .when(folded, (btn) => btn.child(String(helpers.length))),
         ),
       )
       .when(Boolean(duration) && !nestedUnderSpace, (el) =>
-        el.child(div().flex_none().text_size(11).text_color(t.dim).child(duration)),
+        el.child(div().flex_none().map(text("meta")).font_family(FONT.mono).text_color(t.muted).child(duration)),
       )
       .child(statusMark(t, agent.status, compact));
 
@@ -1066,8 +1071,8 @@ export default class HwSidebar extends View {
       cx.stop_propagation();
       this.openSpaceMenu(space);
     };
-    const rowIndent = indent !== null ? indent : insideFolder ? 22 : 8;
-    const agentIndent = indent !== null && indent > 22 ? indent + 8 : null;
+    const rowIndent = indent !== null ? indent : insideFolder ? indentAt(1) : indentAt(0);
+    const agentIndent = indent !== null && indent > indentAt(1) ? indent + SPACE.md : null;
     const spaceTooltip = [
       mark.label || space.name,
       space.folder || null,
@@ -1086,8 +1091,8 @@ export default class HwSidebar extends View {
             .id(`hw-space-${space.id}`)
             .relative()
             .w(RAIL_CELL)
-            .h(26)
-            .rounded(6)
+            .h(ROW.md)
+            .rounded(RADIUS.md)
             .items_center()
             .justify_center()
             .when(space.active, (el) => el.bg(t.selected))
@@ -1105,7 +1110,7 @@ export default class HwSidebar extends View {
                   .absolute()
                   .left(2)
                   .bottom(2)
-                  .size(5)
+                  .size(DOT.sm)
                   .rounded_full()
                   .bg(machineColor),
               ),
@@ -1116,7 +1121,7 @@ export default class HwSidebar extends View {
                   .absolute()
                   .right(2)
                   .bottom(2)
-                  .size(6)
+                  .size(DOT.sm)
                   .rounded_full()
                   .bg(dotColor),
               ),
@@ -1139,11 +1144,11 @@ export default class HwSidebar extends View {
       const isDefaultBranch = branchLabel === "main" || branchLabel === "master";
       const treeRow = h_flex()
         .id(`hw-space-${space.id}`)
-        .h(25)
+        .h(ROW.sm)
         .pl(rowIndent)
-        .pr(8)
-        .gap(6)
-        .rounded(6)
+        .pr(SPACE.md)
+        .gap(SPACE.sm)
+        .rounded(RADIUS.md)
         .flex_none()
         .items_center()
         .when(space.active, (el) => el.bg(t.selected))
@@ -1156,15 +1161,15 @@ export default class HwSidebar extends View {
         })
         .child(
           dotTone
-            ? div().size(6).rounded_full().flex_none().bg(dotTone)
-            : div().size(6).flex_none(),
+            ? div().size(DOT.sm).rounded_full().flex_none().bg(dotTone)
+            : div().size(DOT.sm).flex_none(),
         )
         .child(
           div()
             .flex_1()
             .min_w(0)
             .truncate()
-            .text_size(12.2)
+            .map(text("body"))
             .when(space.active || hasActiveAgents, (el) => el.font_medium().text_color(t.foreground))
             .when(!space.active && !hasActiveAgents, (el) => el.text_color(t.muted))
             .child(mark.label || space.name),
@@ -1174,8 +1179,8 @@ export default class HwSidebar extends View {
             div()
               .max_w(82)
               .truncate()
-              .text_size(10.5)
-              .text_color(t.dim)
+              .map(text("meta"))
+              .text_color(t.muted)
               .when(isDefaultBranch, (b) => b.opacity(0.6))
               .child(branchLabel),
           ),
@@ -1184,10 +1189,10 @@ export default class HwSidebar extends View {
           el.child(
             div()
               .flex_none()
-              .px(4)
-              .rounded(4)
-              .text_size(9.5)
-              .text_color(t.dim)
+              .px(SPACE.xs)
+              .rounded(RADIUS.sm)
+              .map(text("caption"))
+              .text_color(t.muted)
               .child(`×${mergedCount}`),
           ),
         );
@@ -1196,11 +1201,11 @@ export default class HwSidebar extends View {
 
     const row = h_flex()
       .id(`hw-space-${space.id}`)
-      .h(30)
+      .h(ROW.lg)
       .pl(rowIndent)
-      .pr(8)
-      .gap(8)
-      .rounded(7)
+      .pr(SPACE.md)
+      .gap(SPACE.md)
+      .rounded(RADIUS.md)
       .flex_none()
       .items_center()
       .when(space.active, (el) => el.bg(t.selected))
@@ -1221,21 +1226,21 @@ export default class HwSidebar extends View {
           .child(mark.label || space.name),
       )
       .when(Boolean(space.branch) && space.branch !== "main" && space.branch !== "master", (el) =>
-        el.child(div().max_w(84).truncate().text_size(11).text_color(t.dim).child(space.branch)),
+        el.child(div().max_w(84).truncate().map(text("meta")).text_color(t.muted).child(space.branch)),
       )
       .when(mergedCount > 1, (el) =>
         el.child(
           div()
             .flex_none()
-            .px(4)
-            .rounded(4)
-            .text_size(10)
-            .text_color(t.dim)
+            .px(SPACE.xs)
+            .rounded(RADIUS.sm)
+            .map(text("caption"))
+            .text_color(t.muted)
             .child(`×${mergedCount}`),
         ),
       )
       .when(space.status === "blocked" || space.status === "done", (el) =>
-        el.child(div().size(7).rounded_full().flex_none().bg(t[space.status] ?? t.dim)),
+        el.child(div().size(DOT.md).rounded_full().flex_none().bg(t[space.status] ?? t.dim)),
       );
 
     if (!spaceAgents.length) return [row];
@@ -1471,16 +1476,16 @@ export default class HwSidebar extends View {
     const navBtn = (id, label, tooltip, disabled, onClick) =>
       h_flex()
         .id(id)
-        .h(30)
-        .px(8)
+        .h(ROW.lg)
+        .px(SPACE.md)
         .flex_none()
         .items_center()
         .justify_center()
-        .rounded(7)
+        .rounded(RADIUS.md)
         .border_1()
         .border_color(t.input)
         .bg(t.raised)
-        .text_size(11.5)
+        .map(text("body"))
         .text_color(disabled ? t.dim : t.foreground)
         .when(disabled, (el) => el.opacity(0.45))
         .when(!disabled, (el) => el.cursor_pointer().hover((s) => s.bg(t.hover)).on_click(onClick))
@@ -1492,8 +1497,8 @@ export default class HwSidebar extends View {
       .track_focus(this.focus)
       .size_full()
       .min_h(0)
-      .p(16)
-      .gap(8)
+      .p(SPACE.xl)
+      .gap(SPACE.md)
       .bg(t.popover)
       .text_color(t.foreground)
       .on_key_down((e, cx) => {
@@ -1511,16 +1516,16 @@ export default class HwSidebar extends View {
               .flex_1()
               .min_w(0)
               .truncate()
-              .text_size(14)
+              .map(text("heading"))
               .font_semibold()
               .child(`Ordner wählen (${machineLabel})`),
           )
-          .child(div().text_size(11).text_color(t.dim).child("Esc")),
+          .child(div().map(text("caption")).text_color(t.muted).child("Esc")),
       )
       .child(
         h_flex()
           .flex_none()
-          .gap(6)
+          .gap(SPACE.sm)
           .items_center()
           .child(
             navBtn("hw-discovery-up", "..", "Übergeordneter Ordner", !parentPath, (_e, evCx) => {
@@ -1535,13 +1540,13 @@ export default class HwSidebar extends View {
           .child(
             Input.new(this.discoveryInput)
               .flex_1()
-              .h(30)
-              .px(8)
-              .rounded(7)
+              .h(ROW.lg)
+              .px(SPACE.md)
+              .rounded(RADIUS.md)
               .border_1()
               .border_color(t.input)
               .bg(t.background)
-              .text_size(12)
+              .map(text("body"))
               .text_color(t.foreground),
           )
           .child(
@@ -1554,7 +1559,7 @@ export default class HwSidebar extends View {
         el.child(
           div()
             .flex_none()
-            .text_size(11.5)
+            .map(text("meta"))
             .text_color(t.blocked)
             .child(this.discoveryError),
         ),
@@ -1564,9 +1569,9 @@ export default class HwSidebar extends View {
           .id("hw-discovery-dirs")
           .flex_1()
           .min_h(0)
-          .p(4)
-          .gap(2)
-          .rounded(8)
+          .p(SPACE.xs)
+          .gap(SPACE.xxs)
+          .rounded(RADIUS.lg)
           .border_1()
           .border_color(t.border)
           .bg(t.background)
@@ -1576,20 +1581,20 @@ export default class HwSidebar extends View {
           .when(Boolean(this.remoteBrowserLoading), (el) =>
             el.child(
               div()
-                .px(8)
-                .py(8)
-                .text_size(12)
-                .text_color(t.dim)
+                .px(SPACE.md)
+                .py(SPACE.md)
+                .map(text("meta"))
+                .text_color(t.muted)
                 .child("Lade Ordner…"),
             ),
           )
           .when(!this.remoteBrowserLoading && dirs.length === 0, (el) =>
             el.child(
               div()
-                .px(8)
-                .py(8)
-                .text_size(12)
-                .text_color(t.dim)
+                .px(SPACE.md)
+                .py(SPACE.md)
+                .map(text("meta"))
+                .text_color(t.muted)
                 .child("Keine Unterordner gefunden."),
             ),
           )
@@ -1598,10 +1603,10 @@ export default class HwSidebar extends View {
               dirs.map((dir) =>
                 h_flex()
                   .id(`hw-discovery-dir-${dir.path}`)
-                  .h(28)
-                  .px(8)
-                  .gap(8)
-                  .rounded(6)
+                  .h(ROW.md)
+                  .px(SPACE.md)
+                  .gap(SPACE.md)
+                  .rounded(RADIUS.md)
                   .flex_none()
                   .items_center()
                   .cursor_pointer()
@@ -1609,8 +1614,8 @@ export default class HwSidebar extends View {
                   .on_click((_e, evCx) => {
                     this.loadRemoteDirs(targetMachine, dir.path, evCx);
                   })
-                  .child(icon("folder", 13).text_color(t.accent))
-                  .child(div().flex_1().min_w(0).truncate().text_size(12).child(dir.name)),
+                  .child(icon("folder", ICON.md).text_color(t.accent))
+                  .child(div().flex_1().min_w(0).truncate().map(text("body")).child(dir.name)),
               ),
             ),
           ),
@@ -1618,20 +1623,20 @@ export default class HwSidebar extends View {
       .child(
         h_flex()
           .flex_none()
-          .pt(4)
-          .gap(8)
+          .pt(SPACE.xs)
+          .gap(SPACE.md)
           .justify_end()
           .child(
             h_flex()
               .id("hw-discovery-cancel")
-              .h(30)
-              .px(12)
+              .h(ROW.lg)
+              .px(SPACE.lg)
               .items_center()
-              .rounded(7)
+              .rounded(RADIUS.md)
               .border_1()
               .border_color(t.input)
               .bg(t.raised)
-              .text_size(12)
+              .map(text("body"))
               .cursor_pointer()
               .on_click(() => {
                 if (!checking()) closeOverlay(opts.overlay);
@@ -1641,13 +1646,13 @@ export default class HwSidebar extends View {
           .child(
             h_flex()
               .id("hw-discovery-save")
-              .h(30)
-              .px(12)
+              .h(ROW.lg)
+              .px(SPACE.lg)
               .items_center()
-              .rounded(7)
+              .rounded(RADIUS.md)
               .bg(t.solid)
               .text_color(t.solid_foreground)
-              .text_size(12)
+              .map(text("body"))
               .font_medium()
               .cursor_pointer()
               .on_click((_e, cx) => this.submitDiscoveryPrompt(cx))
@@ -1675,10 +1680,10 @@ export default class HwSidebar extends View {
       .track_focus(this.focus)
       .w_full()
       .min_h(0)
-      .p(6)
-      .gap(2)
+      .p(SPACE.sm)
+      .gap(SPACE.xxs)
       .bg(t.popover)
-      .text_size(12.5)
+      .map(text("body"))
       .on_key_down((e, cx) => {
         if (e.key === "escape") {
           if (!checking()) closeOverlay(opts.overlay);
@@ -1687,52 +1692,52 @@ export default class HwSidebar extends View {
       })
       .child(
         div()
-          .px(8)
-          .py(4)
-          .text_size(11)
+          .px(SPACE.md)
+          .py(SPACE.xs)
+          .map(text("meta"))
           .font_medium()
-          .text_color(t.dim)
+          .text_color(t.muted)
           .truncate()
           .child(opts.repoName ?? "Repository"),
       )
       .child(
         h_flex()
           .id("hw-repo-menu-open")
-          .h(28)
-          .px(8)
-          .gap(8)
-          .rounded(7)
+          .h(ROW.md)
+          .px(SPACE.md)
+          .gap(SPACE.md)
+          .rounded(RADIUS.md)
           .items_center()
           .hover((s) => s.bg(t.hover))
           .cursor_pointer()
           .on_click(openSpace)
-          .child(icon("plus", 13).text_color(t.muted))
+          .child(icon("plus", ICON.md).text_color(t.muted))
           .child("Als Space öffnen"),
       )
       .child(
         h_flex()
           .id("hw-repo-menu-hide")
-          .h(28)
-          .px(8)
-          .gap(8)
-          .rounded(7)
+          .h(ROW.md)
+          .px(SPACE.md)
+          .gap(SPACE.md)
+          .rounded(RADIUS.md)
           .items_center()
           .hover((s) => s.bg(t.hover))
           .cursor_pointer()
           .on_click(hideRepo)
-          .child(icon("minus", 13).text_color(t.muted))
+          .child(icon("minus", ICON.md).text_color(t.muted))
           .child("Ausblenden"),
       );
   }
 
-  renderDiscoveredRepoRow(t, repo, { indent = 22 } = {}) {
+  renderDiscoveredRepoRow(t, repo, { indent = indentAt(1) } = {}) {
     return h_flex()
       .id(`hw-discovered-${repo.folderId}-${repo.path}`)
-      .h(26)
+      .h(ROW.md)
       .pl(indent)
-      .pr(8)
-      .gap(8)
-      .rounded(7)
+      .pr(SPACE.md)
+      .gap(SPACE.md)
+      .rounded(RADIUS.md)
       .flex_none()
       .items_center()
       .opacity(0.68)
@@ -1746,27 +1751,27 @@ export default class HwSidebar extends View {
       .on_click(() => {
         if (!checking()) run("space.new", { folder: repo.path, machine: repo.machine ?? "" });
       })
-      .child(icon(repo.isWorktree ? "git-branch" : "folder", 12).text_color(t.dim))
-      .child(div().flex_1().min_w(0).truncate().text_size(12).text_color(t.muted).child(repo.name))
+      .child(icon(repo.isWorktree ? "git-branch" : "folder", ICON.md).text_color(t.muted))
+      .child(div().flex_1().min_w(0).truncate().map(text("body")).text_color(t.muted).child(repo.name))
       .when(Boolean(repo.isWorktree), (el) =>
-        el.child(div().flex_none().text_size(9.5).text_color(t.dim).child("wt")),
+        el.child(div().flex_none().map(text("caption")).text_color(t.muted).child("wt")),
       );
   }
 
   renderDiscoverySubfolderRow(t, subfolder) {
-    const statusIndicator = subfolder.folded ? folderStatusDot(t, subfolder.status, 6) : null;
+    const statusIndicator = subfolder.folded ? folderStatusDot(t, subfolder.status, DOT.sm) : null;
     return h_flex()
       .id(`hw-subfolder-${subfolder.key}`)
-      .h(24)
-      .pl(18)
-      .pr(8)
-      .gap(5)
-      .rounded(6)
+      .h(ROW.sm)
+      .pl(indentAt(1))
+      .pr(SPACE.md)
+      .gap(SPACE.sm)
+      .rounded(RADIUS.md)
       .flex_none()
       .items_center()
-      .text_size(11.5)
+      .map(text("body"))
       .font_medium()
-      .text_color(t.dim)
+      .text_color(t.muted)
       .hover((s) => s.bg(t.hover).text_color(t.foreground))
       .cursor_pointer()
       .on_click((_e, cx) => {
@@ -1775,11 +1780,11 @@ export default class HwSidebar extends View {
         writeJsonStorage(FOLDED_SUBFOLDERS_KEY, next);
         cx.notify();
       })
-      .child(icon(subfolder.folded ? "chevron-right" : "chevron-down", 10).text_color(t.dim))
-      .child(icon("folder", 11.5).text_color(t.dim))
+      .child(icon(subfolder.folded ? "chevron-right" : "chevron-down", ICON.sm).text_color(t.muted))
+      .child(icon("folder", ICON.md).text_color(t.muted))
       .child(div().flex_1().min_w(0).truncate().child(subfolder.label))
       .when(Boolean(statusIndicator), (el) => el.child(statusIndicator))
-      .child(div().flex_none().px(4).text_size(10).text_color(t.dim).child(String(subfolder.totalCount)));
+      .child(div().flex_none().px(SPACE.xs).map(text("caption")).text_color(t.muted).child(String(subfolder.totalCount)));
   }
 
   renderFolderRow(t, folder, narrow, { displayCount = null } = {}) {
@@ -1803,7 +1808,7 @@ export default class HwSidebar extends View {
         );
 
     if (narrow) {
-      const indicator = folderStatusDot(t, folder.status, 5);
+      const indicator = folderStatusDot(t, folder.status, DOT.sm);
       return h_flex()
         .flex_none()
         .justify_center()
@@ -1811,52 +1816,52 @@ export default class HwSidebar extends View {
           h_flex()
             .id(`hw-folder-rail-${folder.id}`)
             .relative()
-            .mt(3)
+            .mt(SPACE.xs)
             .w(RAIL_CELL)
-            .h(18)
-            .gap(3)
-            .rounded(5)
+            .h(ROW.xs)
+            .gap(SPACE.xs)
+            .rounded(RADIUS.md)
             .items_center()
             .justify_center()
-            .text_color(folder.folded ? t.muted : t.dim)
+            .text_color(folder.folded ? t.foreground : t.muted)
             .hover((s) => s.bg(t.hover).text_color(t.foreground))
             .cursor_pointer()
             .tooltip(`${folder.name} (${countLabel})`)
             .on_mouse_down("right", openMenu)
             .on_click(toggle)
-            .child(icon("folder", 11))
+            .child(icon("folder", ICON.md))
             .when(Boolean(indicator), (el) => el.child(indicator)),
         );
     }
 
-    const statusIndicator = folder.folded ? folderStatusDot(t, folder.status, 7) : null;
+    const statusIndicator = folder.folded ? folderStatusDot(t, folder.status, DOT.md) : null;
     return h_flex()
       .id(`hw-folder-${folder.id}`)
-      .h(28)
-      .px(8)
-      .gap(6)
-      .rounded(7)
+      .h(ROW.md)
+      .px(SPACE.md)
+      .gap(SPACE.sm)
+      .rounded(RADIUS.md)
       .flex_none()
       .items_center()
-      .text_size(12)
+      .map(text("body"))
       .font_medium()
       .text_color(t.muted)
       .hover((s) => s.bg(t.hover).text_color(t.foreground))
       .cursor_pointer()
       .on_mouse_down("right", openMenu)
       .on_click(toggle)
-      .child(icon(folder.folded ? "chevron-right" : "chevron-down", 11).text_color(t.dim))
-      .child(icon("folder", 13).text_color(isAuto ? t.accent : t.dim))
+      .child(icon(folder.folded ? "chevron-right" : "chevron-down", ICON.sm).text_color(t.muted))
+      .child(icon("folder", ICON.md).text_color(isAuto ? t.accent : t.muted))
       .child(div().flex_1().min_w(0).truncate().child(folder.name))
       .when(isAuto, (el) =>
         el.child(
           div()
             .id(`hw-folder-refresh-${folder.id}`)
             .flex_none()
-            .px(4)
-            .rounded(4)
-            .text_size(10.5)
-            .text_color(t.dim)
+            .px(SPACE.xs)
+            .rounded(RADIUS.sm)
+            .map(text("caption"))
+            .text_color(t.muted)
             .hover((s) => s.bg(t.selected).text_color(t.foreground))
             .tooltip(`Discovery Root neu scannen: ${folder.discoveryRoot.path}`)
             .on_click((_e, evCx) => {
@@ -1871,10 +1876,10 @@ export default class HwSidebar extends View {
       .child(
         div()
           .flex_none()
-          .px(5)
-          .rounded(4)
-          .text_size(10.5)
-          .text_color(t.dim)
+          .px(SPACE.sm)
+          .rounded(RADIUS.sm)
+          .map(text("caption"))
+          .text_color(t.muted)
           .child(countLabel),
       );
   }
@@ -1889,10 +1894,10 @@ export default class HwSidebar extends View {
     ];
     return h_flex()
       .id(`hw-telemetry-${machineKeyStr}`)
-      .px(6)
-      .pb(6)
-      .pt(2)
-      .gap(4)
+      .px(SPACE.sm)
+      .pb(SPACE.sm)
+      .pt(SPACE.xxs)
+      .gap(SPACE.xs)
       .flex_none()
       .children(
         cells.map((cell) => {
@@ -1918,10 +1923,10 @@ export default class HwSidebar extends View {
             .id(`hw-telemetry-${machineKeyStr}-${cell.key}`)
             .flex_1()
             .min_w(0)
-            .px(6)
-            .py(4)
-            .gap(3)
-            .rounded(6)
+            .px(SPACE.sm)
+            .py(SPACE.xs)
+            .gap(SPACE.xs)
+            .rounded(RADIUS.md)
             .bg(t.raised)
             .border_1()
             .border_color(t.border)
@@ -1929,11 +1934,11 @@ export default class HwSidebar extends View {
               h_flex()
                 .items_center()
                 .justify_between()
-                .gap(2)
-                .child(div().text_size(9).text_color(t.dim).child(cell.label))
+                .gap(SPACE.xxs)
+                .child(div().map(text("caption")).text_color(t.muted).child(cell.label))
                 .child(
                   div()
-                    .text_size(10.5)
+                    .map(text("meta")).font_family(FONT.mono)
                     .font_medium()
                     .text_color(valueColor)
                     .child(hasVal ? `${pct}%` : "–"),
@@ -1943,12 +1948,12 @@ export default class HwSidebar extends View {
               h_flex()
                 .h(2.5)
                 .w_full()
-                .rounded(2)
+                .rounded(RADIUS.sm)
                 .overflow_hidden()
                 .bg(t.hover)
                 .when(pct > 0, (bar) =>
                   bar
-                    .child(div().h_full().flex_grow(pct).rounded(2).bg(fillColor))
+                    .child(div().h_full().flex_grow(pct).rounded(RADIUS.sm).bg(fillColor))
                     .when(pct < 100, (b2) => b2.child(div().h_full().flex_grow(100 - pct))),
                 ),
             );
@@ -1999,28 +2004,28 @@ export default class HwSidebar extends View {
     const sortLabel = AKTIV_SORT_LABELS[aktivOrder.mode] ?? "Manuell";
     const header = h_flex()
       .id("hw-aktiv-head")
-      .h(22)
-      .px(6)
-      .mb(4)
+      .h(ROW.sm)
+      .px(SPACE.sm)
+      .mb(SPACE.xs)
       .flex_none()
       .items_center()
       .justify_between()
-      .child(div().text_size(10).font_semibold().text_color(t.dim).child("AKTIV"))
+      .child(div().map(text("meta")).font_medium().text_color(t.muted).child("Aktiv"))
       .child(
         h_flex()
-          .gap(4)
+          .gap(SPACE.xs)
           .items_center()
           .child(
             h_flex()
               .id("hw-aktiv-sort-mode")
-              .h(18)
-              .px(5)
+              .h(ROW.xs)
+              .px(SPACE.sm)
               .items_center()
-              .rounded(4)
+              .rounded(RADIUS.sm)
               .bg(aktivOrder.mode === "manual" ? t.hover : alphaHex(t.accent, "24"))
-              .text_size(9.5)
+              .map(text("caption"))
               .font_medium()
-              .text_color(aktivOrder.mode === "manual" ? t.dim : t.accent)
+              .text_color(aktivOrder.mode === "manual" ? t.muted : t.accent)
               .hover((s) => s.bg(t.selected).text_color(t.foreground))
               .cursor_pointer()
               .tooltip("Sortierung wechseln (Manuell · A–Z · Status)")
@@ -2034,11 +2039,11 @@ export default class HwSidebar extends View {
           )
           .child(
             div()
-              .px(5)
-              .rounded(4)
+              .px(SPACE.sm)
+              .rounded(RADIUS.sm)
               .bg(t.hover)
-              .text_size(10)
-              .text_color(t.dim)
+              .map(text("caption"))
+              .text_color(t.muted)
               .child(String(activeEntries.length)),
           ),
       );
@@ -2050,17 +2055,17 @@ export default class HwSidebar extends View {
       ? [
           h_flex()
             .id("hw-aktiv-drag-banner")
-            .h(24)
-            .px(8)
-            .mb(6)
-            .gap(6)
+            .h(ROW.sm)
+            .px(SPACE.md)
+            .mb(SPACE.sm)
+            .gap(SPACE.sm)
             .flex_none()
             .items_center()
-            .rounded(6)
+            .rounded(RADIUS.md)
             .bg(alphaHex(t.accent, "24"))
             .border_1()
             .border_color(alphaHex(t.accent, "77"))
-            .text_size(10.5)
+            .map(text("meta"))
             .font_medium()
             .text_color(t.accent)
             .child(div().flex_none().child("↕"))
@@ -2115,7 +2120,7 @@ export default class HwSidebar extends View {
         .id(`hw-aktiv-card-${space.id}`)
         .relative()
         .flex_none()
-        .rounded(9)
+        .rounded(RADIUS.lg)
         .bg(
           isSource
             ? alphaHex(t.accent, "18")
@@ -2133,9 +2138,9 @@ export default class HwSidebar extends View {
                 ? alphaHex(t.accent, "66")
                 : t.border,
         )
-        .p(8)
-        .mb(6)
-        .gap(4)
+        .p(SPACE.md)
+        .mb(SPACE.sm)
+        .gap(SPACE.xs)
         .when(isSource, (el) => el.opacity(0.7))
         .when(isIncompatible, (el) => el.opacity(0.4))
         .when(isDropTarget, (el) =>
@@ -2144,12 +2149,12 @@ export default class HwSidebar extends View {
               .absolute()
               .left(0)
               .right(0)
-              .h(4)
+              .h(SPACE.xs)
               .items_center()
               .when(fromIndex < cardIndex, (line) => line.bottom(-5))
               .when(fromIndex > cardIndex, (line) => line.top(-5))
-              .child(div().size(8).rounded_full().flex_none().bg(t.accent))
-              .child(div().flex_1().h(3).rounded(2).bg(t.accent)),
+              .child(div().size(DOT.md).rounded_full().flex_none().bg(t.accent))
+              .child(div().flex_1().h(3).rounded(RADIUS.sm).bg(t.accent)),
           ),
         )
         .on_mouse_move((e, evCx) => {
@@ -2196,7 +2201,7 @@ export default class HwSidebar extends View {
         .child(
           v_flex()
             .id(`hw-aktiv-space-${space.id}`)
-            .gap(2)
+            .gap(SPACE.xxs)
             .cursor_pointer()
             .on_mouse_down("left", (e) => {
               this.dragAktivId = space.id;
@@ -2213,12 +2218,12 @@ export default class HwSidebar extends View {
             .child(
               h_flex()
                 .items_center()
-                .gap(6)
+                .gap(SPACE.sm)
                 .child(
                   div()
                     .flex_none()
-                    .text_size(11)
-                    .text_color(isSource ? t.accent : t.dim)
+                    .map(text("caption"))
+                    .text_color(isSource ? t.accent : t.muted)
                     .tooltip("Ziehen zum Umsortieren")
                     .child("⋮⋮"),
                 )
@@ -2227,7 +2232,7 @@ export default class HwSidebar extends View {
                     .flex_1()
                     .min_w(0)
                     .truncate()
-                    .text_size(13)
+                    .map(text("title"))
                     .font_semibold()
                     .text_color(t.foreground)
                     .child(space.name),
@@ -2236,11 +2241,11 @@ export default class HwSidebar extends View {
                   el.child(
                     div()
                       .flex_none()
-                      .px(5)
-                      .py(1)
-                      .rounded(4)
+                      .px(SPACE.sm)
+                      .py(SPACE.xxs)
+                      .rounded(RADIUS.sm)
                       .bg(alphaHex(t.accent, "28"))
-                      .text_size(9.5)
+                      .map(text("caption"))
                       .font_medium()
                       .text_color(t.accent)
                       .child("↕ Zieht"),
@@ -2250,7 +2255,7 @@ export default class HwSidebar extends View {
                   el.child(
                     div()
                       .flex_none()
-                      .text_size(10)
+                      .map(text("caption"))
                       .text_color(t.accent)
                       .tooltip("Angepinnt")
                       .child("★"),
@@ -2260,27 +2265,27 @@ export default class HwSidebar extends View {
                   el.child(
                     div()
                       .flex_none()
-                      .text_size(10)
-                      .text_color(t.dim)
+                      .map(text("caption"))
+                      .text_color(t.muted)
                       .child(`×${mergedCount}`),
                   ),
                 )
                 .when(Boolean(statusDotColor), (el) =>
-                  el.child(div().size(7).rounded_full().flex_none().bg(statusDotColor)),
+                  el.child(div().size(DOT.md).rounded_full().flex_none().bg(statusDotColor)),
                 ),
             )
             .child(
               h_flex()
                 .items_center()
-                .gap(5)
-                .child(icon("git-branch", 11).text_color(t.dim))
+                .gap(SPACE.sm)
+                .child(icon("git-branch", ICON.sm).text_color(t.muted))
                 .child(
                   div()
                     .flex_1()
                     .min_w(0)
                     .truncate()
-                    .text_size(11)
-                    .text_color(t.dim)
+                    .map(text("meta"))
+                    .text_color(t.muted)
                     .child(branchText),
                 )
                 .when(isFork, (el) =>
@@ -2288,17 +2293,17 @@ export default class HwSidebar extends View {
                     h_flex()
                       .id(`hw-aktiv-fork-${space.id}`)
                       .flex_none()
-                      .h(16)
-                      .px(5)
-                      .gap(3)
+                      .h(ROW.xs)
+                      .px(SPACE.sm)
+                      .gap(SPACE.xs)
                       .items_center()
-                      .rounded(4)
+                      .rounded(RADIUS.sm)
                       .border_1()
                       .border_color(t.border)
-                      .text_size(9.5)
-                      .text_color(t.dim)
+                      .map(text("caption"))
+                      .text_color(t.muted)
                       .tooltip(forkParent ? `Fork von ${forkParent}` : "Fork")
-                      .child(forkIcon(9).text_color(t.dim))
+                      .child(forkIcon(ICON.sm).text_color(t.muted))
                       .child("Fork"),
                   ),
                 )
@@ -2308,23 +2313,23 @@ export default class HwSidebar extends View {
                     el.child(
                       h_flex()
                         .flex_none()
-                        .gap(3)
+                        .gap(SPACE.xs)
                         .items_center()
                         .children(
                           entry.machinePills.map((pill) =>
                             h_flex()
                               .id(`hw-aktiv-mpill-${space.id}-${pill.machineKey}`)
-                              .h(16)
-                              .px(5)
-                              .gap(3)
+                              .h(ROW.xs)
+                              .px(SPACE.sm)
+                              .gap(SPACE.xs)
                               .flex_none()
                               .items_center()
-                              .rounded(4)
+                              .rounded(RADIUS.sm)
                               .cursor_pointer()
                               .opacity(pill.isOpen ? 1 : 0.6)
                               .bg(pill.color ? alphaHex(pill.color, pill.isOpen ? "26" : "14") : t.hover)
                               .text_color(pill.color ?? (pill.isOpen ? t.foreground : t.muted))
-                              .text_size(9.5)
+                              .map(text("caption"))
                               .font_medium()
                               .hover((s) => s.opacity(1))
                               .tooltip(
@@ -2340,7 +2345,7 @@ export default class HwSidebar extends View {
                                 if (cmd) run(cmd.command, cmd.args);
                               })
                               .when(Boolean(pill.color), (pEl) =>
-                                pEl.child(div().size(5).rounded_full().flex_none().bg(pill.color)),
+                                pEl.child(div().size(DOT.sm).rounded_full().flex_none().bg(pill.color)),
                               )
                               .child(pill.machineKey),
                           ),
@@ -2354,11 +2359,11 @@ export default class HwSidebar extends View {
                     el.child(
                       div()
                         .flex_none()
-                        .h(16)
-                        .px(5)
-                        .rounded(4)
+                        .h(ROW.xs)
+                        .px(SPACE.sm)
+                        .rounded(RADIUS.sm)
                         .bg(alphaHex(mColor, "24"))
-                        .text_size(9.5)
+                        .map(text("caption"))
                         .font_medium()
                         .text_color(mColor)
                         .flex()
@@ -2371,17 +2376,17 @@ export default class HwSidebar extends View {
         .child(
           h_flex()
             .id(`hw-aktiv-forge-${space.id}`)
-            .gap(4)
-            .pt(1)
+            .gap(SPACE.xs)
+            .pt(SPACE.xxs)
             .child(
               h_flex()
                 .id(`hw-aktiv-forge-prs-${space.id}`)
-                .h(18)
-                .px(6)
+                .h(ROW.xs)
+                .px(SPACE.sm)
                 .items_center()
-                .rounded(5)
+                .rounded(RADIUS.md)
                 .bg(t.hover)
-                .text_size(10)
+                .map(text("caption"))
                 .text_color(prsCount > 0 ? t.foreground : t.dim)
                 .hover((s) => s.bg(t.selected).text_color(t.foreground))
                 .cursor_pointer()
@@ -2396,12 +2401,12 @@ export default class HwSidebar extends View {
             .child(
               h_flex()
                 .id(`hw-aktiv-forge-issues-${space.id}`)
-                .h(18)
-                .px(6)
+                .h(ROW.xs)
+                .px(SPACE.sm)
                 .items_center()
-                .rounded(5)
+                .rounded(RADIUS.md)
                 .bg(t.hover)
-                .text_size(10)
+                .map(text("caption"))
                 .text_color(issuesCount > 0 ? t.foreground : t.dim)
                 .hover((s) => s.bg(t.selected).text_color(t.foreground))
                 .cursor_pointer()
@@ -2416,12 +2421,12 @@ export default class HwSidebar extends View {
             .child(
               h_flex()
                 .id(`hw-aktiv-forge-notif-${space.id}`)
-                .h(18)
-                .px(6)
+                .h(ROW.xs)
+                .px(SPACE.sm)
                 .items_center()
-                .rounded(5)
+                .rounded(RADIUS.md)
                 .bg(t.hover)
-                .text_size(10)
+                .map(text("caption"))
                 .text_color(repoUnread > 0 ? t.accent : t.dim)
                 .hover((s) => s.bg(t.selected).text_color(t.foreground))
                 .cursor_pointer()
@@ -2436,15 +2441,15 @@ export default class HwSidebar extends View {
         )
         .child(
           v_flex()
-            .mt(2)
-            .pl(8)
+            .mt(SPACE.xxs)
+            .pl(SPACE.md)
             .border_l(1.5)
             .border_color(t.border)
-            .gap(4)
+            .gap(SPACE.xs)
             .children(
               cardAgents.map((agentEntry) => {
                 const { agent, meta } = agentEntry;
-                const pic = appIcon(agent.program, 13, t);
+                const pic = appIcon(agent.program, ICON.md, t);
                 const title = agent.tab_name || agent.title || agent.program?.name || agent.address;
                 const titleColor =
                   agent.focused || agent.status === "working" || agent.status === "blocked"
@@ -2462,11 +2467,11 @@ export default class HwSidebar extends View {
                 return v_flex()
                   .id(`hw-aktiv-agent-${agent.address}`)
                   .relative()
-                  .py(2)
-                  .pl(agentMColor ? 8 : 4)
-                  .pr(4)
-                  .rounded(5)
-                  .gap(1)
+                  .py(SPACE.xxs)
+                  .pl(agentMColor ? SPACE.md : SPACE.xs)
+                  .pr(SPACE.xs)
+                  .rounded(RADIUS.md)
+                  .gap(SPACE.xxs)
                   .when(agent.focused, (el) => el.bg(t.selected))
                   .hover((s) => s.bg(t.hover))
                   .cursor_pointer()
@@ -2482,21 +2487,21 @@ export default class HwSidebar extends View {
                         .top(3)
                         .bottom(3)
                         .w(2.5)
-                        .rounded(2)
+                        .rounded(RADIUS.sm)
                         .bg(agentMColor),
                     ),
                   )
                   .child(
                     h_flex()
                       .items_center()
-                      .gap(6)
+                      .gap(SPACE.sm)
                       .when(Boolean(pic), (el) => el.child(pic))
                       .child(
                         div()
                           .flex_1()
                           .min_w(0)
                           .truncate()
-                          .text_size(12)
+                          .map(text("body"))
                           .text_color(titleColor)
                           .child(title),
                       )
@@ -2504,13 +2509,13 @@ export default class HwSidebar extends View {
                         el.child(
                           div()
                             .flex_none()
-                            .h(14)
-                            .px(4)
-                            .rounded(4)
+                            .h(ROW.xs)
+                            .px(SPACE.xs)
+                            .rounded(RADIUS.sm)
                             .bg(agentMColor ? alphaHex(agentMColor, "22") : t.hover)
-                            .text_size(9)
+                            .map(text("caption"))
                             .font_medium()
-                            .text_color(agentMColor ?? t.dim)
+                            .text_color(agentMColor ?? t.muted)
                             .flex()
                             .items_center()
                             .child(agentEntry.machineKey),
@@ -2521,17 +2526,17 @@ export default class HwSidebar extends View {
                   .child(
                     meta.kind === "report"
                       ? h_flex()
-                          .pl(19)
-                          .gap(3)
+                          .pl(ICON.md + SPACE.sm)
+                          .gap(SPACE.xs)
                           .min_w(0)
                           .overflow_hidden()
-                          .text_size(10.2)
-                          .child(div().flex_none().text_color(t.dim).child(meta.cwdShort))
+                          .map(text("meta"))
+                          .child(div().flex_none().text_color(t.muted).child(meta.cwdShort))
                           .when(Boolean(meta.model), (el) =>
-                            el.child(div().min_w(0).truncate().text_color(t.dim).child(`· ${meta.model}`)),
+                            el.child(div().min_w(0).truncate().text_color(t.muted).child(`· ${meta.model}`)),
                           )
                           .when(Boolean(meta.effort), (el) =>
-                            el.child(div().flex_none().text_color(t.dim).child(`· ${meta.effort}`)),
+                            el.child(div().flex_none().text_color(t.muted).child(`· ${meta.effort}`)),
                           )
                           .when(meta.contextPct !== null, (el) =>
                             el.child(
@@ -2542,20 +2547,20 @@ export default class HwSidebar extends View {
                             ),
                           )
                           .when(Boolean(meta.age), (el) =>
-                            el.child(div().flex_none().text_color(t.dim).child(`· ${meta.age}`)),
+                            el.child(div().flex_none().text_color(t.muted).child(`· ${meta.age}`)),
                           )
                           .when(Boolean(meta.cacheExpired), (el) =>
                             el.child(div().flex_none().text_color(t.blocked).child("exp.")),
                           )
                       : h_flex()
-                          .pl(19)
-                          .gap(3)
+                          .pl(ICON.md + SPACE.sm)
+                          .gap(SPACE.xs)
                           .min_w(0)
                           .overflow_hidden()
-                          .text_size(10.2)
-                          .child(div().min_w(0).truncate().text_color(t.dim).child(meta.text))
+                          .map(text("meta"))
+                          .child(div().min_w(0).truncate().text_color(t.muted).child(meta.text))
                           .when(Boolean(meta.age), (el) =>
-                            el.child(div().flex_none().text_color(t.dim).child(`· ${meta.age}`)),
+                            el.child(div().flex_none().text_color(t.muted).child(`· ${meta.age}`)),
                           ),
                   );
               }),
@@ -2563,7 +2568,7 @@ export default class HwSidebar extends View {
         );
     });
 
-    return [header, ...dragBanner, ...cards, div().h(1).my(6).mx(4).flex_none().bg(t.border)];
+    return [header, ...dragBanner, ...cards, div().h(1).my(SPACE.sm).mx(SPACE.xs).flex_none().bg(t.border)];
   }
 
   renderMachineGroup(t, group, { narrow, showHeaders, markMode, colors, agentsBySpace, now, foldersState, allAgents, machineColors, colorsEnabled, homeDir = null, hideNestedAgents = false }) {
@@ -2571,20 +2576,20 @@ export default class HwSidebar extends View {
     const stats = this.machineTelemetry[group.key] ?? null;
     const head = h_flex()
       .id(`hw-machine-${group.key}`)
-      .h(26)
-      .mt(4)
+      .h(ROW.md)
+      .mt(SPACE.xs)
       .flex_none()
-      .px(narrow ? 0 : 6)
-      .gap(6)
+      .px(narrow ? 0 : SPACE.sm)
+      .gap(SPACE.sm)
       .items_center()
-      .rounded(6)
-      .text_size(10.5)
-      .font_semibold()
-      .text_color(t.dim)
+      .rounded(RADIUS.md)
+      .map(text("meta"))
+      .font_medium()
+      .text_color(t.muted)
       .cursor_pointer()
       .hover((s) => s.bg(t.hover))
       .when(narrow, (el) =>
-        el.mt(4).w(RAIL_CELL).justify_center().tooltip(
+        el.mt(SPACE.xs).w(RAIL_CELL).justify_center().tooltip(
           group.isLocal ? "This computer" : `${group.label} · ${group.connected ? "connected" : group.state}`,
         ),
       )
@@ -2598,26 +2603,26 @@ export default class HwSidebar extends View {
         cx.notify();
       })
       .when(Boolean(mColor) && !narrow, (el) =>
-        el.child(div().size(6).rounded_full().flex_none().bg(mColor)),
+        el.child(div().size(DOT.sm).rounded_full().flex_none().bg(mColor)),
       )
-      .child(icon(group.isLocal ? "monitor" : "server", 12).text_color(t.dim))
+      .child(icon(group.isLocal ? "monitor" : "server", ICON.sm).text_color(t.muted))
       .when(!narrow, (el) =>
         el
-          .child(div().flex_1().min_w(0).truncate().child(group.label.toUpperCase()))
+          .child(div().flex_1().min_w(0).truncate().child(group.label))
           .when(stats?.watts !== null && stats?.watts !== undefined, (w) =>
-            w.child(div().flex_none().text_size(10).font_normal().text_color(t.dim).child(`⚡${stats.watts}W`)),
+            w.child(div().flex_none().map(text("meta")).font_family(FONT.mono).font_normal().text_color(t.muted).child(`⚡${stats.watts}W`)),
           )
           .when(stats?.tempC !== null && stats?.tempC !== undefined, (tp) =>
-            tp.child(div().flex_none().text_size(10).font_normal().text_color(t.dim).child(`${stats.tempC}°`)),
+            tp.child(div().flex_none().map(text("meta")).font_family(FONT.mono).font_normal().text_color(t.muted).child(`${stats.tempC}°`)),
           )
           .child(
             div()
               .id(`hw-machine-scan-${group.key}`)
               .flex_none()
-              .px(3)
-              .py(2)
-              .rounded(4)
-              .text_color(t.dim)
+              .px(SPACE.xs)
+              .py(SPACE.xxs)
+              .rounded(RADIUS.sm)
+              .text_color(t.muted)
               .hover((s) => s.bg(t.selected).text_color(t.foreground))
               .tooltip(`Ordner auf ${group.label} scannen`)
               .on_click((_e, cx) => {
@@ -2625,14 +2630,14 @@ export default class HwSidebar extends View {
                 if (group.isLocal) this.addDiscoveryRootLocal(cx);
                 else this.openDiscoveryPrompt({ machine: group.name });
               })
-              .child(icon("folder-plus", 12)),
+              .child(icon("folder-plus", ICON.sm)),
           )
           .child(
             div()
               .id(`hw-machine-add-${group.key}`)
               .flex_none()
-              .px(3)
-              .rounded(4)
+              .px(SPACE.xs)
+              .rounded(RADIUS.sm)
               .hover((s) => s.bg(t.selected).text_color(t.foreground))
               .tooltip(`New space on ${group.label}`)
               .on_click((_e, cx) => {
@@ -2641,8 +2646,8 @@ export default class HwSidebar extends View {
               })
               .child("+"),
           )
-          .child(div().size(6).rounded_full().flex_none().bg(group.connected ? t.ansi2 : t.dim))
-          .child(icon(group.folded ? "chevron-right" : "chevron-down", 11)),
+          .child(div().size(DOT.sm).rounded_full().flex_none().bg(group.connected ? t.ansi2 : t.dim))
+          .child(icon(group.folded ? "chevron-right" : "chevron-down", ICON.sm)),
       );
 
     const spaceItems = [];
@@ -2719,7 +2724,7 @@ export default class HwSidebar extends View {
                 pushConsolidated(item, true, 22);
               }
               for (const repo of grouped.directRepos) {
-                spaceItems.push(this.renderDiscoveredRepoRow(t, repo, { indent: 22 }));
+                spaceItems.push(this.renderDiscoveredRepoRow(t, repo, { indent: indentAt(1) }));
               }
               for (const subfolder of grouped.subfolders) {
                 spaceItems.push(this.renderDiscoverySubfolderRow(t, subfolder));
@@ -2728,7 +2733,7 @@ export default class HwSidebar extends View {
                     pushConsolidated(item, true, 30);
                   }
                   for (const repo of subfolder.repos) {
-                    spaceItems.push(this.renderDiscoveredRepoRow(t, repo, { indent: 30 }));
+                    spaceItems.push(this.renderDiscoveredRepoRow(t, repo, { indent: indentAt(2) }));
                   }
                 }
               }
@@ -2812,17 +2817,17 @@ export default class HwSidebar extends View {
       ? (repo.pills ?? []).map((pill) =>
           h_flex()
             .id(`hw-upill-${repo.key}-${pill.machineKey}`)
-            .h(16)
-            .px(5)
-            .gap(3)
+            .h(ROW.xs)
+            .px(SPACE.sm)
+            .gap(SPACE.xs)
             .flex_none()
             .items_center()
-            .rounded(4)
+            .rounded(RADIUS.sm)
             .cursor_pointer()
             .opacity(pill.isOpen ? 1 : 0.55)
             .bg(pill.color ? alphaHex(pill.color, pill.isOpen ? "26" : "14") : t.hover)
             .text_color(pill.color ?? (pill.isOpen ? t.foreground : t.muted))
-            .text_size(9.5)
+            .map(text("caption"))
             .font_medium()
             .hover((s) => s.opacity(1))
             .tooltip(
@@ -2837,7 +2842,7 @@ export default class HwSidebar extends View {
               if (cmd) run(cmd.command, cmd.args);
             })
             .when(Boolean(pill.color), (el) =>
-              el.child(div().size(5).rounded_full().flex_none().bg(pill.color)),
+              el.child(div().size(DOT.sm).rounded_full().flex_none().bg(pill.color)),
             )
             .child(pill.machineKey),
         )
@@ -2846,11 +2851,11 @@ export default class HwSidebar extends View {
     const hasAgents = Array.isArray(repo.agents) && repo.agents.length > 0;
     const head = h_flex()
       .id(`hw-urepo-${repo.key}`)
-      .h(26)
-      .pl(indent !== null ? indent : insideFolder ? 20 : 8)
-      .pr(8)
-      .gap(6)
-      .rounded(7)
+      .h(ROW.md)
+      .pl(indent !== null ? indent : insideFolder ? indentAt(1) : indentAt(0))
+      .pr(SPACE.md)
+      .gap(SPACE.sm)
+      .rounded(RADIUS.md)
       .flex_none()
       .items_center()
       .opacity(repo.hasOpenSpace ? 1 : 0.72)
@@ -2862,7 +2867,7 @@ export default class HwSidebar extends View {
         if (cmd) run(cmd.command, cmd.args);
       })
       .child(
-        icon(repo.hasWorktrees ? "git-branch" : "folder", 12).text_color(
+        icon(repo.hasWorktrees ? "git-branch" : "folder", ICON.md).text_color(
           repo.hasOpenSpace ? t.foreground : t.dim,
         ),
       )
@@ -2871,16 +2876,16 @@ export default class HwSidebar extends View {
           .flex_1()
           .min_w(0)
           .truncate()
-          .text_size(12)
+          .map(text("body"))
           .text_color(repo.hasOpenSpace ? t.foreground : t.muted)
           .child(repo.name),
       )
       .children(pills)
       .when(hasAgents && repo.status !== "blocked" && repo.status !== "done", (el) =>
-        el.child(div().size(5).rounded_full().flex_none().bg(t.accent)),
+        el.child(div().size(DOT.sm).rounded_full().flex_none().bg(t.accent)),
       )
       .when(repo.status === "blocked" || repo.status === "done", (el) =>
-        el.child(div().size(7).rounded_full().flex_none().bg(t[repo.status] ?? t.dim)),
+        el.child(div().size(DOT.md).rounded_full().flex_none().bg(t[repo.status] ?? t.dim)),
       );
 
     if (!showAgents || !repo.agents?.length) return [head];
@@ -2968,34 +2973,34 @@ export default class HwSidebar extends View {
 
       for (const fg of unified.folders) {
         const isExpanded = expandedFolders.has(fg.key);
-        const statusIndicator = !isExpanded ? folderStatusDot(t, fg.status, 7) : null;
+        const statusIndicator = !isExpanded ? folderStatusDot(t, fg.status, DOT.md) : null;
         children.push(
           h_flex()
             .id(`hw-ufolder-${fg.key}`)
-            .h(28)
-            .px(8)
-            .gap(6)
-            .rounded(7)
+            .h(ROW.md)
+            .px(SPACE.md)
+            .gap(SPACE.sm)
+            .rounded(RADIUS.md)
             .flex_none()
             .items_center()
-            .text_size(12)
+            .map(text("body"))
             .font_medium()
             .text_color(t.muted)
             .hover((s) => s.bg(t.hover).text_color(t.foreground))
             .cursor_pointer()
             .on_click((_e, evCx) => this.toggleUnifiedFolder(fg.key, evCx))
-            .child(icon(isExpanded ? "chevron-down" : "chevron-right", 11).text_color(t.dim))
-            .child(icon("folder", 13).text_color(t.accent))
+            .child(icon(isExpanded ? "chevron-down" : "chevron-right", ICON.sm).text_color(t.muted))
+            .child(icon("folder", ICON.md).text_color(t.accent))
             .child(div().flex_1().min_w(0).truncate().child(fg.name))
             .when(Boolean(statusIndicator), (el) => el.child(statusIndicator))
-            .child(div().text_size(10.5).text_color(t.dim).child(String(fg.repos.length))),
+            .child(div().map(text("caption")).text_color(t.muted).child(String(fg.repos.length))),
         );
         if (!isExpanded) continue;
         for (const repo of fg.directRepos ?? fg.repos) {
           children.push(
             ...this.renderUnifiedRepoRow(t, repo, now, {
               insideFolder: true,
-              indent: 22,
+              indent: indentAt(1),
               showAgents: false,
               colorsEnabled,
             }),
@@ -3003,18 +3008,18 @@ export default class HwSidebar extends View {
         }
         for (const sub of fg.subfolders ?? []) {
           const subFolded = foldedSubfolders.has(sub.key);
-          const subIndicator = subFolded ? folderStatusDot(t, sub.status, 6) : null;
+          const subIndicator = subFolded ? folderStatusDot(t, sub.status, DOT.sm) : null;
           children.push(
             h_flex()
               .id(`hw-usub-${sub.key}`)
-              .h(26)
-              .pl(20)
-              .pr(8)
-              .gap(6)
-              .rounded(7)
+              .h(ROW.md)
+              .pl(indentAt(1))
+              .pr(SPACE.md)
+              .gap(SPACE.sm)
+              .rounded(RADIUS.md)
               .flex_none()
               .items_center()
-              .text_size(11.5)
+              .map(text("body"))
               .font_medium()
               .text_color(t.muted)
               .hover((s) => s.bg(t.hover).text_color(t.foreground))
@@ -3027,18 +3032,18 @@ export default class HwSidebar extends View {
                 );
                 evCx.notify();
               })
-              .child(icon(subFolded ? "chevron-right" : "chevron-down", 10).text_color(t.dim))
-              .child(icon("folder", 12).text_color(t.dim))
+              .child(icon(subFolded ? "chevron-right" : "chevron-down", ICON.sm).text_color(t.muted))
+              .child(icon("folder", ICON.md).text_color(t.muted))
               .child(div().flex_1().min_w(0).truncate().child(sub.name))
               .when(Boolean(subIndicator), (el) => el.child(subIndicator))
-              .child(div().text_size(10).text_color(t.dim).child(String(sub.repos.length))),
+              .child(div().map(text("caption")).text_color(t.muted).child(String(sub.repos.length))),
           );
           if (subFolded) continue;
           for (const repo of sub.repos) {
             children.push(
               ...this.renderUnifiedRepoRow(t, repo, now, {
                 insideFolder: true,
-                indent: 32,
+                indent: indentAt(2),
                 showAgents: false,
                 colorsEnabled,
               }),
@@ -3059,14 +3064,14 @@ export default class HwSidebar extends View {
         children.push(
           h_flex()
             .id("hw-uother-head")
-            .h(26)
-            .px(8)
-            .mt(4)
+            .h(ROW.md)
+            .px(SPACE.md)
+            .mt(SPACE.xs)
             .flex_none()
             .items_center()
-            .text_size(11)
+            .map(text("meta"))
             .font_medium()
-            .text_color(t.dim)
+            .text_color(t.muted)
             .child("Sonstige"),
         );
         for (const other of unified.otherSpaces) {
@@ -3140,7 +3145,7 @@ export default class HwSidebar extends View {
       },
     );
     const headerActions = h_flex()
-      .gap(2)
+      .gap(SPACE.xxs)
       .items_center()
       .when(!narrow, (el) =>
         el
@@ -3166,13 +3171,13 @@ export default class HwSidebar extends View {
     return v_flex()
       .size_full()
       .min_h(0)
-      .text_size(13)
+      .map(text("body"))
       .on_window_mouse_move((e, evCx) => {
         if (e.pressed_button !== "left") this.cancelAktivDrag(evCx);
       })
       .child(
         this.heading(t, narrow ? "" : "Spaces")
-          .mt(1)
+          .mt(SPACE.xxs)
           .mx(narrow ? 0 : 8)
           .when(narrow, (el) => el.justify_center().px(0))
           .child(headerActions),
@@ -3182,8 +3187,8 @@ export default class HwSidebar extends View {
           .id("hw-spaces-scroll")
           .flex_1()
           .min_h(0)
-          .px(narrow ? 0 : 8)
-          .gap(1)
+          .px(narrow ? 0 : SPACE.md)
+          .gap(SPACE.xxs)
           .overflow_y_scrollbar()
           .mode("hover")
           .track_scroll(this.scroll)
@@ -3211,11 +3216,11 @@ export default class HwSidebar extends View {
     });
 
     const title = h_flex()
-      .gap(6)
+      .gap(SPACE.sm)
       .items_center()
       .child("Agents")
       .when(counts.total > 0, (el) =>
-        el.child(div().text_color(t.dim).child(String(counts.total))),
+        el.child(div().text_color(t.muted).child(String(counts.total))),
       )
       .when(counts.blocked > 0, (el) =>
         el.child(div().text_color(t.blocked).child(`${counts.blocked} blocked`)),
@@ -3234,8 +3239,8 @@ export default class HwSidebar extends View {
             h_flex()
               .id(`hw-agent-rail-${a.address}`)
               .w(RAIL_CELL)
-              .h(26)
-              .rounded(6)
+              .h(ROW.md)
+              .rounded(RADIUS.md)
               .items_center()
               .justify_center()
               .when(a.focused, (el) => el.bg(t.selected))
@@ -3270,15 +3275,15 @@ export default class HwSidebar extends View {
     return v_flex()
       .size_full()
       .min_h(0)
-      .text_size(13)
-      .child(this.heading(t, title).mx(8).mt(6))
+      .map(text("body"))
+      .child(this.heading(t, title).mx(SPACE.md).mt(SPACE.sm))
       .when(listEntries.length === 0, (el) =>
         el.child(
           div()
-            .px(16)
-            .py(6)
-            .text_size(12)
-            .text_color(t.dim)
+            .px(SPACE.xl)
+            .py(SPACE.sm)
+            .map(text("meta"))
+            .text_color(t.muted)
             .child("Agents appear here once they report status."),
         ),
       )
@@ -3287,8 +3292,8 @@ export default class HwSidebar extends View {
           .id("hw-agents-scroll")
           .flex_1()
           .min_h(0)
-          .px(8)
-          .gap(1)
+          .px(SPACE.md)
+          .gap(SPACE.xxs)
           .overflow_y_scrollbar()
           .mode("hover")
           .children(rows),
@@ -3315,7 +3320,7 @@ export default class HwSidebar extends View {
     })
       .relative()
       .when(hasUpdate, (el) =>
-        el.child(div().absolute().top(3).right(3).size(5).rounded_full().bg(t.accent)),
+        el.child(div().absolute().top(SPACE.xs).right(SPACE.xs).size(DOT.sm).rounded_full().bg(t.accent)),
       );
     const quitApp = () => {
       if (checking()) return;
@@ -3323,18 +3328,18 @@ export default class HwSidebar extends View {
     };
     const quitBtn = h_flex()
       .id("hw-app-quit")
-      .size(26)
+      .size(ROW.md)
       .flex_none()
       .items_center()
       .justify_center()
-      .rounded(7)
-      .text_color(t.dim)
+      .rounded(RADIUS.md)
+      .text_color(t.muted)
       .hover((s) => s.bg(alphaHex(t.blocked, "22")).text_color(t.blocked))
       .cursor_pointer()
       .tooltip("Herdr beenden (Terminals laufen im Hintergrund weiter)")
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
       .on_click(quitApp)
-      .child(div().text_size(13).child("⏻"));
+      .child(div().text_size(ICON.md).child("⏻"));
 
     if (narrow) {
       return h_flex()
@@ -3347,7 +3352,7 @@ export default class HwSidebar extends View {
 
     return h_flex()
       .size_full()
-      .px(8)
+      .px(SPACE.md)
       .items_center()
       .justify_between()
       .border_t(1)
@@ -3355,22 +3360,22 @@ export default class HwSidebar extends View {
       .child(
         h_flex()
           .id("hw-machines")
-          .h(28)
+          .h(ROW.md)
           .min_w(0)
-          .px(8)
-          .gap(8)
+          .px(SPACE.md)
+          .gap(SPACE.md)
           .items_center()
-          .rounded(7)
-          .text_size(12.5)
+          .rounded(RADIUS.md)
+          .map(text("body"))
           .text_color(t.muted)
           .hover((s) => s.bg(t.hover).text_color(t.foreground))
           .cursor_pointer()
           .on_click(openMachines)
-          .child(icon(activeMachine ? "server" : "monitor", 15))
+          .child(icon(activeMachine ? "server" : "monitor", ICON.md))
           .child(div().min_w(0).truncate().child(label))
-          .child(icon("chevron-down", 13)),
+          .child(icon("chevron-down", ICON.md)),
       )
-      .child(h_flex().gap(2).items_center().child(settingsBtn).child(quitBtn));
+      .child(h_flex().gap(SPACE.xxs).items_center().child(settingsBtn).child(quitBtn));
   }
 
   renderMachineMenu(t) {
@@ -3393,10 +3398,10 @@ export default class HwSidebar extends View {
       .track_focus(this.focus)
       .w_full()
       .min_h(0)
-      .p(6)
-      .gap(2)
+      .p(SPACE.sm)
+      .gap(SPACE.xxs)
       .bg(t.popover)
-      .text_size(12.5)
+      .map(text("body"))
       .on_key_down((e, cx) => {
         if (e.key === "escape") {
           closeOverlay(props().overlay);
@@ -3414,21 +3419,21 @@ export default class HwSidebar extends View {
       })
       .child(
         div()
-          .px(8)
-          .py(4)
-          .text_size(11)
+          .px(SPACE.md)
+          .py(SPACE.xs)
+          .map(text("meta"))
           .font_medium()
-          .text_color(t.dim)
+          .text_color(t.muted)
           .child("New space on machine"),
       )
       .children(
         items.map((item, index) =>
           h_flex()
             .id(`hw-machine-menu-${item.key}`)
-            .h(30)
-            .px(8)
-            .gap(8)
-            .rounded(7)
+            .h(ROW.lg)
+            .px(SPACE.md)
+            .gap(SPACE.md)
+            .rounded(RADIUS.md)
             .flex_none()
             .items_center()
             .text_color(t.foreground)
@@ -3436,9 +3441,9 @@ export default class HwSidebar extends View {
             .hover((s) => s.bg(t.hover))
             .cursor_pointer()
             .on_click(() => runItem(item))
-            .child(icon(item.isLocal ? "monitor" : "server", 14).text_color(t.muted))
+            .child(icon(item.isLocal ? "monitor" : "server", ICON.md).text_color(t.muted))
             .child(div().flex_1().min_w(0).truncate().child(item.label))
-            .when(item.active, (el) => el.child(icon("check", 13).text_color(t.accent))),
+            .when(item.active, (el) => el.child(icon("check", ICON.md).text_color(t.accent))),
         ),
       );
   }
@@ -3451,15 +3456,15 @@ export default class HwSidebar extends View {
     const btn = (id, label, primary, action) =>
       h_flex()
         .id(id)
-        .h(32)
-        .px(14)
+        .h(ROW.lg)
+        .px(SPACE.xl)
         .items_center()
-        .rounded(8)
+        .rounded(RADIUS.lg)
         .border_1()
         .border_color(primary ? t.solid : t.input)
         .bg(primary ? t.solid : t.raised)
         .text_color(primary ? t.solid_foreground : t.foreground)
-        .text_size(12.5)
+        .map(text("body"))
         .font_medium()
         .cursor_pointer()
         .when(primary && !canSave, (el) => el.opacity(0.5))
@@ -3472,7 +3477,7 @@ export default class HwSidebar extends View {
       .track_focus(this.focus)
       .w_full()
       .min_h(0)
-      .p(18)
+      .p(SPACE.xl)
       .bg(t.popover)
       .text_color(t.foreground)
       .on_key_down((e, cx) => {
@@ -3484,25 +3489,25 @@ export default class HwSidebar extends View {
       .child(
         h_flex()
           .items_center()
-          .child(div().flex_1().text_size(15).font_semibold().child(title))
-          .child(div().text_size(11).text_color(t.dim).child("Esc")),
+          .child(div().flex_1().map(text("heading")).font_semibold().child(title))
+          .child(div().map(text("caption")).text_color(t.muted).child("Esc")),
       )
-      .child(div().pt(14).pb(6).text_size(11.5).text_color(t.dim).child("Name"))
+      .child(div().pt(SPACE.lg).pb(SPACE.sm).map(text("meta")).text_color(t.muted).child("Name"))
       .child(
         Input.new(this.folderInput)
-          .h(36)
-          .px(10)
-          .rounded(9)
+          .h(ROW.xl)
+          .px(SPACE.lg)
+          .rounded(RADIUS.lg)
           .border_1()
           .border_color(this.folderInputFocused ? t.accent : t.input)
           .bg(t.background)
-          .text_size(12.8)
+          .map(text("body"))
           .text_color(t.foreground),
       )
       .child(
         h_flex()
-          .pt(18)
-          .gap(8)
+          .pt(SPACE.xl)
+          .gap(SPACE.md)
           .justify_end()
           .child(btn("hw-folder-cancel", "Abbrechen", false, () => {
             if (!checking()) closeOverlay(opts.overlay);
@@ -3581,10 +3586,10 @@ export default class HwSidebar extends View {
       .track_focus(this.focus)
       .w_full()
       .min_h(0)
-      .p(6)
-      .gap(2)
+      .p(SPACE.sm)
+      .gap(SPACE.xxs)
       .bg(t.popover)
-      .text_size(12.5)
+      .map(text("body"))
       .on_key_down((e, cx) => {
         if (e.key === "escape") {
           if (!checking()) closeOverlay(opts.overlay);
@@ -3600,11 +3605,11 @@ export default class HwSidebar extends View {
       })
       .child(
         div()
-          .px(8)
-          .py(4)
-          .text_size(11)
+          .px(SPACE.md)
+          .py(SPACE.xs)
+          .map(text("meta"))
           .font_medium()
-          .text_color(t.dim)
+          .text_color(t.muted)
           .truncate()
           .child(opts.folderName ?? "Ordner"),
       )
@@ -3612,10 +3617,10 @@ export default class HwSidebar extends View {
         items.map((item, index) =>
           h_flex()
             .id(`hw-folder-menu-${item.key}`)
-            .h(30)
-            .px(8)
-            .gap(8)
-            .rounded(7)
+            .h(ROW.lg)
+            .px(SPACE.md)
+            .gap(SPACE.md)
+            .rounded(RADIUS.md)
             .flex_none()
             .items_center()
             .text_color(item.danger ? t.blocked : t.foreground)
@@ -3623,7 +3628,7 @@ export default class HwSidebar extends View {
             .hover((s) => s.bg(t.hover))
             .cursor_pointer()
             .on_click((_e, evCx) => item.run(evCx))
-            .child(icon(item.icon, 14).text_color(item.danger ? t.blocked : t.muted))
+            .child(icon(item.icon, ICON.md).text_color(item.danger ? t.blocked : t.muted))
             .child(div().flex_1().min_w(0).truncate().child(item.label)),
         ),
       );
@@ -3759,10 +3764,10 @@ export default class HwSidebar extends View {
     const renderActionItem = (item, index) =>
       h_flex()
         .id(`hw-space-menu-${item.key}`)
-        .h(30)
-        .px(8)
-        .gap(8)
-        .rounded(7)
+        .h(ROW.lg)
+        .px(SPACE.md)
+        .gap(SPACE.md)
+        .rounded(RADIUS.md)
         .flex_none()
         .items_center()
         .text_color(item.danger ? t.blocked : t.foreground)
@@ -3777,23 +3782,23 @@ export default class HwSidebar extends View {
                 .flex_none()
                 .items_center()
                 .justify_center()
-                .text_size(12)
+                .text_size(ICON.md)
                 .text_color(item.active ? t.accent : t.muted)
                 .child(item.glyph)
-            : icon(item.icon, 14).text_color(t.muted),
+            : icon(item.icon, ICON.md).text_color(t.muted),
         )
         .child(div().flex_1().min_w(0).truncate().child(item.label))
-        .when(item.active, (el) => el.child(icon("check", 13).text_color(t.accent)));
+        .when(item.active, (el) => el.child(icon("check", ICON.md).text_color(t.accent)));
 
     return v_flex()
       .id("hw-space-menu")
       .track_focus(this.focus)
       .w_full()
       .min_h(0)
-      .p(6)
-      .gap(2)
+      .p(SPACE.sm)
+      .gap(SPACE.xxs)
       .bg(t.popover)
-      .text_size(12.5)
+      .map(text("body"))
       .on_key_down((e, cx) => {
         if (e.key === "escape") {
           if (!checking()) closeOverlay(opts.overlay);
@@ -3811,34 +3816,34 @@ export default class HwSidebar extends View {
         el
           .child(
             div()
-              .px(8)
-              .py(4)
-              .text_size(11)
+              .px(SPACE.md)
+              .py(SPACE.xs)
+              .map(text("meta"))
               .font_medium()
-              .text_color(t.dim)
+              .text_color(t.muted)
               .truncate()
               .child("AKTIV-Reihenfolge"),
           )
           .children(aktivActions.map((item, i) => renderActionItem(item, i)))
-          .child(div().h(1).my(4).mx(6).bg(t.border)),
+          .child(div().h(1).my(SPACE.xs).mx(SPACE.sm).bg(t.border)),
       )
       .child(
         div()
-          .px(8)
-          .py(4)
-          .text_size(11)
+          .px(SPACE.md)
+          .py(SPACE.xs)
+          .map(text("meta"))
           .font_medium()
-          .text_color(t.dim)
+          .text_color(t.muted)
           .truncate()
           .child("In Ordner verschieben"),
       )
       .when(compatibleFolders.length === 0, (el) =>
         el.child(
           div()
-            .px(8)
-            .py(6)
-            .text_size(12)
-            .text_color(t.dim)
+            .px(SPACE.md)
+            .py(SPACE.sm)
+            .map(text("meta"))
+            .text_color(t.muted)
             .child("Keine Ordner auf dieser Maschine."),
         ),
       )

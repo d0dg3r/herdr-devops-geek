@@ -13,7 +13,7 @@ const SOURCE = path.join(REPO_ROOT, "style", "tokens.js");
 
 // Mods already converted to style tokens; the literal rules apply only to these
 // until every hw-* mod is migrated (.scratch/typography, ticket 05 removes the list).
-const MIGRATED = new Set([]);
+const MIGRATED = new Set(["hw-sidebar"]);
 
 const HAIRLINE_MAX = 3;
 

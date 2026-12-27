@@ -294,7 +294,7 @@
       "id": "sidebar",
       "type": "column",
       "size": {
-        "px": 268
+        "px": 288
       },
       "min": 44,
       "max": 480,
