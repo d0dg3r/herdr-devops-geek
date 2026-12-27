@@ -4,7 +4,7 @@ status: accepted
 
 # Style-Tokens als kopierte Datei pro Mod
 
-Alle `hw-*`-Mods beziehen Schriftgrößen, Zeilenhöhen, Icon-Größen, Zeilenraster, Abstände und Eckenradien ausschließlich aus benannten Style-Tokens. Die einzige Quelle ist `style/tokens.js`; `scripts/sync-style.sh` kopiert sie byte-genau als `style.js` in jeden `mods/hw-*`-Ordner, und `tests/style-tokens.test.mjs` schlägt bei Drift oder bei freien Zahlen fehl. Die Skala orientiert sich an den Shipped-Mods (`sheet-side`, `tabs`, `agents`): Text 11/12/13/14/16 px, Icons 14/16/18 px, Zeilen 20/24/28/32/40 px, Abstände 2/4/6/8/12/16/24 px, Radien 4/6/8 px.
+Alle `hw-*`-Mods beziehen Schriftgrößen, Zeilenhöhen, Icon-Größen, Zeilenraster, Abstände und Eckenradien ausschließlich aus benannten Style-Tokens. Die einzige Quelle ist `style/tokens.js`; `scripts/sync-style.sh` kopiert sie byte-genau als `style.js` in jeden `mods/hw-*`-Ordner, und `tests/style-tokens.test.mjs` schlägt bei Drift oder bei freien Zahlen in einem `hw-*`-Mod fehl. Die Skala orientiert sich an den Shipped-Mods (`sheet-side`, `tabs`, `agents`): Text 11/12/13/14/16 px, Icons 14/16/18 px, Zeilen 20/24/28/32/40 px, Abstände 2/4/6/8/12/16/24 px, Radien 4/6/8 px.
 
 ## Considered Options
 
@@ -17,4 +17,4 @@ Alle `hw-*`-Mods beziehen Schriftgrößen, Zeilenhöhen, Icon-Größen, Zeilenra
 
 - Werte werden nur in `style/tokens.js` geändert, danach `scripts/sync-style.sh` ausführen; Edits an `mods/hw-*/style.js` scheitern am Test.
 - Neue UI nutzt `text(step)`, `ICON`, `ROW`, `SPACE`, `RADIUS`, `DOT`, `FONT`; freie Pixelwerte nur für Hairlines (1–3 px) oder als benannte Layout-Konstante.
-- Während der Umstellung gelten die Literal-Regeln nur für Mods in der `MIGRATED`-Liste des Tests; nach vollständiger Migration entfällt die Liste.
+- Die Literal-Regeln gelten für jedes `hw-*`-Mod, auch für neu angelegte.
