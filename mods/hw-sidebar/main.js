@@ -3345,7 +3345,7 @@ export default class HwSidebar extends View {
       .tooltip("Quit Herdr (terminals keep running in the background)")
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
       .on_click(quitApp)
-      .child(div().text_size(ICON.md).child("⏻"));
+      .child(svg("mods/hw-sidebar/icons/power.svg").size(ICON.md).flex_none());
 
     if (narrow) {
       return h_flex()
