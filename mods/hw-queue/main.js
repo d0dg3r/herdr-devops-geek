@@ -32,6 +32,12 @@ import { DOT, FONT, ICON, RADIUS, ROW, SPACE, text } from "./style.js";
 const LIST_MAX_H = 220;
 const BODY_W = 300;
 const QUEUE_ICON = "mods/workspace-chrome/layers.svg";
+const ICON_CLEAR = "mods/workspace-chrome/x.svg";
+const ICON_ADD = "mods/workspace-chrome/plus.svg";
+const ICON_SEND = "mods/hw-queue/icons/play.svg";
+const ICON_AUTO = "mods/hw-queue/icons/zap.svg";
+const ICON_UP = "mods/hw-queue/icons/arrow-up.svg";
+const ICON_DOWN = "mods/hw-queue/icons/arrow-down.svg";
 
 function statusColor(status, colors) {
   switch (status) {
@@ -152,7 +158,7 @@ export default class HwQueue extends View {
     this.sendItem(candidate, cx);
   }
 
-  iconButton(id, label, tooltip, colors, onClick, { active = false, accent = false } = {}) {
+  iconButton(id, iconPath, tooltip, colors, onClick, { active = false, accent = false } = {}) {
     return div()
       .id(id)
       .size(ROW.sm)
@@ -162,13 +168,12 @@ export default class HwQueue extends View {
       .justify_center()
       .rounded(RADIUS.sm)
       .bg(active ? colors.surface : colors.background)
-      .text_size(ICON.md)
       .text_color(accent ? colors.accent : active ? colors.foreground : colors.muted)
       .cursor_pointer()
       .hover((s) => s.bg(colors.hover).text_color(colors.foreground))
       .tooltip(tooltip)
       .on_click((_e, cx) => onClick(cx))
-      .child(label);
+      .child(svg(iconPath).size(ICON.md).flex_none());
   }
 
   // Randspalte: das Einzige, was im eingeklappten Drawer (peek) sichtbar ist.
@@ -259,7 +264,7 @@ export default class HwQueue extends View {
       .child(autoToggle)
       .when(items.length > 0, (el) =>
         el.child(
-          this.iconButton("hw-queue-clear", "×", "Clear the queue", colors, (cx) => {
+          this.iconButton("hw-queue-clear", ICON_CLEAR, "Clear the queue", colors, (cx) => {
             this.writeItems(clearQueue(this.readItems()));
             cx.notify();
           }),
@@ -296,15 +301,15 @@ export default class HwQueue extends View {
       .gap(SPACE.xxs)
       .items_center()
       .child(
-        this.iconButton(`hw-queue-send-${item.id}`, "▶", "Send now", colors, (cx) => this.sendItem(item, cx), {
+        this.iconButton(`hw-queue-send-${item.id}`, ICON_SEND, "Send now", colors, (cx) => this.sendItem(item, cx), {
           accent: true,
         }),
       )
       .child(
         this.iconButton(
           `hw-queue-auto-${item.id}`,
-          "⚡",
-          item.autoSend ? "Auto-send on for this prompt" : "Manual: send with ▶ only",
+          ICON_AUTO,
+          item.autoSend ? "Auto-send on for this prompt" : "Manual: send with Send now only",
           colors,
           (cx) => {
             this.writeItems(toggleItemAutoSend(this.readItems(), item.id));
@@ -315,7 +320,7 @@ export default class HwQueue extends View {
       )
       .when(index > 0, (el) =>
         el.child(
-          this.iconButton(`hw-queue-up-${item.id}`, "↑", "Move up", colors, (cx) => {
+          this.iconButton(`hw-queue-up-${item.id}`, ICON_UP, "Move up", colors, (cx) => {
             this.writeItems(moveQueueItem(this.readItems(), item.id, -1));
             cx.notify();
           }),
@@ -323,14 +328,14 @@ export default class HwQueue extends View {
       )
       .when(index < total - 1, (el) =>
         el.child(
-          this.iconButton(`hw-queue-down-${item.id}`, "↓", "Move down", colors, (cx) => {
+          this.iconButton(`hw-queue-down-${item.id}`, ICON_DOWN, "Move down", colors, (cx) => {
             this.writeItems(moveQueueItem(this.readItems(), item.id, 1));
             cx.notify();
           }),
         ),
       )
       .child(
-        this.iconButton(`hw-queue-del-${item.id}`, "×", "Remove", colors, (cx) => {
+        this.iconButton(`hw-queue-del-${item.id}`, ICON_CLEAR, "Remove", colors, (cx) => {
           this.writeItems(removeQueueItem(this.readItems(), item.id));
           cx.notify();
         }),
@@ -362,7 +367,7 @@ export default class HwQueue extends View {
           .items_center()
           .child(div().flex_1().min_w(0).child(Input.new(this.input).w_full()))
           .child(
-            this.iconButton("hw-queue-add", "+", "Add to queue (Enter)", colors, (cx) => this.enqueueCurrentInput(cx), {
+            this.iconButton("hw-queue-add", ICON_ADD, "Add to queue (Enter)", colors, (cx) => this.enqueueCurrentInput(cx), {
               accent: true,
               active: true,
             }),

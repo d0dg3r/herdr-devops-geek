@@ -24,5 +24,6 @@ Diese Datei enthält ausschließlich **Judgement Calls** für Code-Reviews. Mech
 
 - Nutze für Text, Icons, Zeilen, Abstände und Radien nur Style-Tokens aus `./style.js` (ADR 0004); `tests/style-tokens.test.mjs` prüft die mechanischen Regeln.
 - Paare Icon und Text fest: `ICON.sm` neben `caption`/`meta`, `ICON.md` neben `body`/`title`; jede Klickfläche mindestens `ROW.sm` × `ROW.sm`.
+- Zeichne Icons als SVG, nie als Textzeichen (`×`, `↻`, `▶`): erst `mods/workspace-chrome/*.svg`, sonst `style/icons/` plus `scripts/sync-style.sh` (ADR 0004, Nachtrag Icons).
 - `foreground` für primären Text, `muted` für sekundären; `dim` nur für Platzhalter, Deaktiviertes und Trenner, nie für Information.
 - `font_semibold()` nur für `title`/`heading`, `font_medium()` für interaktive oder aktive Labels.

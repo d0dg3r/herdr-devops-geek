@@ -713,7 +713,6 @@ export default class HwViewer extends View {
                     .items_center()
                     .justify_center()
                     .rounded(RADIUS.sm)
-                    .text_size(ICON.md)
                     .text_color(t.muted)
                     .hover((s) => s.bg(t.raised ?? t.hover).text_color(t.foreground))
                     .on_mouse_down("left", stop)
@@ -731,7 +730,7 @@ export default class HwViewer extends View {
                       }
                       evCx.notify();
                     })
-                    .child("×"),
+                    .child(svg("mods/workspace-chrome/x.svg").size(ICON.md).flex_none()),
                 );
             }),
           )
@@ -744,7 +743,6 @@ export default class HwViewer extends View {
               .items_center()
               .justify_center()
               .rounded(RADIUS.md)
-              .text_size(ICON.md)
               .text_color(this.showNewUrlBar ? t.foreground : t.muted)
               .when(this.showNewUrlBar, (el) => el.bg(t.selected))
               .hover((s) => s.bg(t.hover).text_color(t.foreground))
@@ -760,7 +758,7 @@ export default class HwViewer extends View {
                 }
                 evCx.notify();
               })
-              .child("+"),
+              .child(svg("mods/workspace-chrome/plus.svg").size(ICON.md).flex_none()),
           ),
       )
       .child(
@@ -858,7 +856,6 @@ export default class HwViewer extends View {
               .items_center()
               .justify_center()
               .rounded(RADIUS.md)
-              .text_size(ICON.md)
               .text_color(t.muted)
               .hover((s) => s.bg(t.hover).text_color(t.foreground))
               .cursor_pointer()
@@ -867,7 +864,7 @@ export default class HwViewer extends View {
                 this.newUrlError = null;
                 evCx.notify();
               })
-              .child("×"),
+              .child(svg("mods/workspace-chrome/x.svg").size(ICON.md).flex_none()),
           ),
       )
       .when(Boolean(this.newUrlError), (el) =>
@@ -907,12 +904,11 @@ export default class HwViewer extends View {
                 .items_center()
                 .justify_center()
                 .rounded(RADIUS.sm)
-                .text_size(ICON.md)
                 .cursor_pointer()
                 .hover((s) => s.bg(t.hover))
                 .tooltip("Back")
                 .on_click((_e, evCx) => this.sendBrowserCommand({ type: "back" }, evCx))
-                .child("◀"),
+                .child(svg("mods/workspace-chrome/chevron-left.svg").size(ICON.md).flex_none()),
             )
             .child(
               div()
@@ -923,12 +919,11 @@ export default class HwViewer extends View {
                 .items_center()
                 .justify_center()
                 .rounded(RADIUS.sm)
-                .text_size(ICON.md)
                 .cursor_pointer()
                 .hover((s) => s.bg(t.hover))
                 .tooltip("Forward")
                 .on_click((_e, evCx) => this.sendBrowserCommand({ type: "forward" }, evCx))
-                .child("▶"),
+                .child(svg("mods/workspace-chrome/chevron-right.svg").size(ICON.md).flex_none()),
             )
             .child(
               div()
@@ -939,7 +934,6 @@ export default class HwViewer extends View {
                 .items_center()
                 .justify_center()
                 .rounded(RADIUS.sm)
-                .text_size(ICON.md)
                 .cursor_pointer()
                 .hover((s) => s.bg(t.hover))
                 .tooltip("Reload")
@@ -947,7 +941,7 @@ export default class HwViewer extends View {
                   if (this.sidecar) this.sendBrowserCommand({ type: "reload" }, evCx);
                   else this.ensureTabLoaded(tab, evCx, { force: true });
                 })
-                .child("↻"),
+                .child(svg("mods/hw-viewer/icons/rotate-cw.svg").size(ICON.md).flex_none()),
             )
             .child(
               Input.new(this.browserUrlInput)
@@ -1027,6 +1021,9 @@ export default class HwViewer extends View {
             .child(
               div()
                 .id("hw-browser-ext")
+                .flex()
+                .items_center()
+                .gap(SPACE.xs)
                 .px(SPACE.sm)
                 .py(SPACE.xxs)
                 .rounded(RADIUS.sm)
@@ -1036,7 +1033,8 @@ export default class HwViewer extends View {
                 .hover((s) => s.bg(t.selected))
                 .tooltip("Open in system browser")
                 .on_click(() => this.openExternally(tab.target))
-                .child("↗ Extern"),
+                .child(svg("mods/hw-viewer/icons/external-link.svg").size(ICON.md).flex_none())
+                .child("External"),
             ),
         )
         .child(
@@ -1194,7 +1192,6 @@ export default class HwViewer extends View {
                 .items_center()
                 .justify_center()
                 .rounded(RADIUS.sm)
-                .text_size(ICON.md)
                 .cursor_pointer()
                 .hover((s) => s.bg(t.hover))
                 .on_click((_e, evCx) => {
@@ -1203,7 +1200,7 @@ export default class HwViewer extends View {
                   });
                   evCx.notify();
                 })
-                .child("−"),
+                .child(svg("mods/workspace-chrome/minus.svg").size(ICON.md).flex_none()),
             )
             .child(div().text_color(t.muted).child(`${Math.round(tab.zoom * 100)}%`))
             .child(
@@ -1215,7 +1212,6 @@ export default class HwViewer extends View {
                 .items_center()
                 .justify_center()
                 .rounded(RADIUS.sm)
-                .text_size(ICON.md)
                 .cursor_pointer()
                 .hover((s) => s.bg(t.hover))
                 .on_click((_e, evCx) => {
@@ -1224,7 +1220,7 @@ export default class HwViewer extends View {
                   });
                   evCx.notify();
                 })
-                .child("+"),
+                .child(svg("mods/workspace-chrome/plus.svg").size(ICON.md).flex_none()),
             ),
         )
         .child(
@@ -1262,7 +1258,6 @@ export default class HwViewer extends View {
                 .items_center()
                 .justify_center()
                 .rounded(RADIUS.sm)
-                .text_size(ICON.md)
                 .cursor_pointer()
                 .hover((s) => s.bg(t.hover))
                 .on_click((_e, evCx) => {
@@ -1272,12 +1267,12 @@ export default class HwViewer extends View {
                   const updated = this.state.tabs.find((x) => x.id === tab.id);
                   this.ensureTabLoaded(updated, evCx, { force: true });
                 })
-                .child("◀"),
+                .child(svg("mods/workspace-chrome/chevron-left.svg").size(ICON.md).flex_none()),
             )
             .child(
               div()
                 .text_color(t.muted)
-                .child(`Seite ${tab.pdfPage}${tab.pdfPages ? ` / ${tab.pdfPages}` : ""}`),
+                .child(`Page ${tab.pdfPage}${tab.pdfPages ? ` / ${tab.pdfPages}` : ""}`),
             )
             .child(
               div()
@@ -1288,7 +1283,6 @@ export default class HwViewer extends View {
                 .items_center()
                 .justify_center()
                 .rounded(RADIUS.sm)
-                .text_size(ICON.md)
                 .cursor_pointer()
                 .hover((s) => s.bg(t.hover))
                 .on_click((_e, evCx) => {
@@ -1298,7 +1292,7 @@ export default class HwViewer extends View {
                   const updated = this.state.tabs.find((x) => x.id === tab.id);
                   this.ensureTabLoaded(updated, evCx, { force: true });
                 })
-                .child("▶"),
+                .child(svg("mods/workspace-chrome/chevron-right.svg").size(ICON.md).flex_none()),
             )
             .child(div().flex_1())
             .child(
@@ -1461,9 +1455,9 @@ export default class HwViewer extends View {
       closeOverlay(opts.overlay);
     };
     const actions = [
-      { key: "internal", label: "Open internally (with login)", glyph: "▣", run: () => openInternal(false) },
-      { key: "incognito", label: "Open incognito (no login)", glyph: "◌", run: () => openInternal(true) },
-      { key: "external", label: "Open externally (system browser)", glyph: "↗", run: openExternal },
+      { key: "internal", label: "Open internally (with login)", icon: "mods/hw-viewer/icons/app-window.svg", run: () => openInternal(false) },
+      { key: "incognito", label: "Open incognito (no login)", icon: "mods/hw-viewer/icons/eye-off.svg", run: () => openInternal(true) },
+      { key: "external", label: "Open externally (system browser)", icon: "mods/hw-viewer/icons/external-link.svg", run: openExternal },
     ];
     const modeLabels = { ask: "Ask", internal: "Always internal", external: "Always external" };
 
@@ -1520,7 +1514,7 @@ export default class HwViewer extends View {
                 .items_center()
                 .justify_center()
                 .text_color(item.key === "incognito" ? (t.ansi5 ?? t.accent) : t.muted)
-                .child(item.glyph),
+                .child(svg(item.icon).size(ICON.md).flex_none()),
             )
             .child(div().flex_1().min_w(0).truncate().child(item.label)),
         ),

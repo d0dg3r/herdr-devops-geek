@@ -1,4 +1,4 @@
-import { View, div } from "gpui-kit";
+import { View, div, svg } from "gpui-kit";
 import { ScrollHandle, h_flex, v_flex } from "gpui-base";
 import {
   checking,
@@ -35,7 +35,7 @@ import {
   severityForWindow,
   toggleProviderOnline,
 } from "./model.js";
-import { FONT, RADIUS, SPACE, text } from "./style.js";
+import { FONT, ICON, RADIUS, SPACE, text } from "./style.js";
 
 function mergeReadings(map, reading) {
   if (!reading || !reading.provider) return map;
@@ -209,6 +209,9 @@ export default class HwQuota extends View {
           .child(
             div()
               .id("hw-quota-refresh")
+              .flex()
+              .items_center()
+              .gap(SPACE.xs)
               .px(SPACE.md)
               .py(SPACE.xs)
               .rounded(RADIUS.md)
@@ -219,7 +222,8 @@ export default class HwQuota extends View {
                 this.pollOffline(evCx);
                 this.pollOnlineIfOptedIn(evCx);
               })
-              .child("↻ Refresh"),
+              .child(svg("mods/hw-quota/icons/rotate-cw.svg").size(ICON.md).flex_none())
+              .child("Refresh"),
           )
           .child(
             div()

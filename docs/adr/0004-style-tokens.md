@@ -18,3 +18,11 @@ Alle `hw-*`-Mods beziehen Schriftgrößen, Zeilenhöhen, Icon-Größen, Zeilenra
 - Werte werden nur in `style/tokens.js` geändert, danach `scripts/sync-style.sh` ausführen; Edits an `mods/hw-*/style.js` scheitern am Test.
 - Neue UI nutzt `text(step)`, `ICON`, `ROW`, `SPACE`, `RADIUS`, `DOT`, `FONT`; freie Pixelwerte nur für Hairlines (1–3 px) oder als benannte Layout-Konstante.
 - Die Literal-Regeln gelten für jedes `hw-*`-Mod, auch für neu angelegte.
+
+## Nachtrag: Icons
+
+Textzeichen als Icons (`×`, `+`, `↻`, `▶`, `★` …) hielten die Token-Regeln ein, wirkten neben SVG-Icons aber kleiner und je nach Schrift unterschiedlich. Icons sind deshalb immer SVGs in `ICON.*`-Größe:
+
+- Zuerst Herdrs eigene Icons (`mods/workspace-chrome/<name>.svg`, z. B. `x`, `plus`, `minus`, `chevron-left`, `pin`, `check`).
+- Fehlt dort eines, kommt es als Lucide-SVG (stroke 2, wie `workspace-chrome`) nach `style/icons/`. `scripts/sync-style.sh` kopiert jedes Icon nach `mods/hw-*/icons/`, dessen Name das Mod als String-Literal oder als Pfad `mods/<mod>/icons/<name>.svg` nennt, und entfernt nicht mehr genannte Kopien.
+- `tests/style-tokens.test.mjs` verbietet Textzeichen als Icon (Tastensymbole `⌃ ⌥ ⇧ ⌘` und Zeichen innerhalb von Text bleiben erlaubt) und prüft, dass jede Icon-Kopie der Quelle entspricht.

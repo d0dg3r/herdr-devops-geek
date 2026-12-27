@@ -1328,7 +1328,6 @@ export default class HwForge extends View {
               .items_center()
               .justify_center()
               .rounded(RADIUS.sm)
-              .text_size(ICON.md)
               .cursor_pointer()
               .text_color(this.showAddForge ? t.foreground : t.muted)
               .when(this.showAddForge, (el) => el.bg(t.selected))
@@ -1339,7 +1338,7 @@ export default class HwForge extends View {
                 else this.openAddForgeForm(this.unmatchedHost);
                 evCx.notify();
               })
-              .child("+"),
+              .child(svg("mods/workspace-chrome/plus.svg").size(ICON.md).flex_none()),
           )
           .child(
             div()
@@ -1350,7 +1349,6 @@ export default class HwForge extends View {
               .items_center()
               .justify_center()
               .rounded(RADIUS.sm)
-              .text_size(ICON.md)
               .cursor_pointer()
               .text_color(t.muted)
               .hover((s) => s.bg(t.hover).text_color(t.foreground))
@@ -1358,7 +1356,7 @@ export default class HwForge extends View {
                 if (this.mode === "repo") this.refreshRepo(evCx, { force: true });
                 else this.refreshInbox(evCx);
               })
-              .child("↻"),
+              .child(svg("mods/hw-forge/icons/rotate-cw.svg").size(ICON.md).flex_none()),
           ),
       )
       .child(

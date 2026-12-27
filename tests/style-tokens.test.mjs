@@ -10,6 +10,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "..");
 const MODS_DIR = path.join(REPO_ROOT, "mods");
 const SOURCE = path.join(REPO_ROOT, "style", "tokens.js");
+const ICON_SOURCE = path.join(REPO_ROOT, "style", "icons");
 
 const HAIRLINE_MAX = 3;
 
@@ -65,6 +66,32 @@ function literalViolations(source) {
     found.push(`${match[0]} (use font_medium() or font_semibold())`);
   }
   return found;
+}
+
+// Pfeile, Formen, Dingbats und Rechenzeichen, die als Icon gemeint sind.
+// Tastensymbole (⌃ ⌥ ⇧ ⌘) sind Text und bleiben erlaubt.
+const ICON_GLYPH = /[\u2190-\u21FF\u22EE\u2300-\u23FF\u25A0-\u27BF\u2900-\u297F\u2B00-\u2BFF×+−]/u;
+const KEY_GLYPHS = new Set(["⌃", "⌥", "⇧", "⌘"]);
+
+function glyphViolations(source) {
+  const clean = stripComments(source);
+  const found = [];
+  for (const match of clean.matchAll(/(["'`])((?:\\.|(?!\1)[^\\\n])*)\1/g)) {
+    const value = match[2].trim();
+    const chars = [...value];
+    if (chars.length === 0 || KEY_GLYPHS.has(value)) continue;
+    const onlyGlyphs = chars.every((ch) => ICON_GLYPH.test(ch));
+    const glyphLabel = ICON_GLYPH.test(chars[0]) && /^\S+\s+\p{L}/u.test(value);
+    if (onlyGlyphs || glyphLabel) found.push(`${match[0]} (use an SVG icon at ICON.*)`);
+  }
+  return found;
+}
+
+function iconRefs(source) {
+  return [...stripComments(source).matchAll(/mods\/([\w-]+)\/icons\/([a-z0-9-]+)\.svg/g)].map((m) => ({
+    mod: m[1],
+    name: m[2],
+  }));
 }
 
 describe("style tokens", () => {
@@ -138,5 +165,49 @@ describe("style tokens", () => {
     assert.equal(literalViolations("div().text_size(compact ? 14 : 13)").length, 1);
     assert.equal(literalViolations("div().rounded(7).gap(3).px(5).size(13).h(26)").length, 5);
     assert.equal(literalViolations("div().font_bold().font_weight(700)").length, 2);
+  });
+
+  it("draws icons as SVG, never as text glyphs", () => {
+    for (const modDir of listHwModDirs()) {
+      for (const file of listJsFiles(modDir)) {
+        const violations = glyphViolations(fs.readFileSync(file, "utf8"));
+        assert.deepEqual(violations, [], `${path.relative(REPO_ROOT, file)} uses text glyphs as icons`);
+      }
+    }
+  });
+
+  it("detects glyph icons and accepts text", () => {
+    assert.equal(glyphViolations('div().child("×").child("↻ Refresh").child("⋮⋮")').length, 3);
+    assert.equal(glyphViolations("const items = [{ glyph: '★' }, { glyph: \"+\" }];").length, 2);
+    assert.deepEqual(glyphViolations('div().child("Ctrl+C").child("a — b").child("└").child("⌘")'), []);
+    assert.deepEqual(glyphViolations("div().child(`×${count}`).child(`→ ${label}`).child(`⚡${watts}W`)"), []);
+  });
+
+  it("references only synced icons from the mod's own folder", () => {
+    for (const modDir of listHwModDirs()) {
+      const mod = path.basename(modDir);
+      for (const file of listJsFiles(modDir)) {
+        const rel = path.relative(REPO_ROOT, file);
+        for (const ref of iconRefs(fs.readFileSync(file, "utf8"))) {
+          assert.equal(ref.mod, mod, `${rel} uses icons/${ref.name}.svg from ${ref.mod}`);
+          assert.ok(
+            fs.existsSync(path.join(ICON_SOURCE, `${ref.name}.svg`)),
+            `${rel}: style/icons/${ref.name}.svg is missing`,
+          );
+        }
+      }
+      const iconDir = path.join(modDir, "icons");
+      if (!fs.existsSync(iconDir)) continue;
+      for (const entry of fs.readdirSync(iconDir)) {
+        const source = path.join(ICON_SOURCE, entry);
+        const copy = path.join(iconDir, entry);
+        const copyRel = path.relative(REPO_ROOT, copy);
+        assert.ok(fs.existsSync(source), `${copyRel} has no source in style/icons/`);
+        assert.ok(
+          fs.readFileSync(source).equals(fs.readFileSync(copy)),
+          `${copyRel} differs from style/icons/ (run ./scripts/sync-style.sh)`,
+        );
+      }
+    }
   });
 });

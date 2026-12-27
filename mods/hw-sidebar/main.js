@@ -131,7 +131,7 @@ import {
   parseMachineTelemetryOutput,
   telemetryTone,
 } from "./telemetry.js";
-import { DOT, FONT, ICON, RADIUS, ROW, SPACE, text } from "./style.js";
+import { DOT, FONT, HIT, ICON, RADIUS, ROW, SPACE, text } from "./style.js";
 
 const RAIL_CELL = ROW.lg;
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
@@ -161,6 +161,10 @@ function indentAt(level) {
 
 function icon(name, size) {
   return svg(`mods/workspace-chrome/${name}.svg`).size(size).flex_none();
+}
+
+function ownIcon(name, size) {
+  return svg(`mods/hw-sidebar/icons/${name}.svg`).size(size).flex_none();
 }
 
 function forkIcon(size) {
@@ -1527,12 +1531,12 @@ export default class HwSidebar extends View {
           .gap(SPACE.sm)
           .items_center()
           .child(
-            navBtn("hw-discovery-up", "..", "Parent folder", !parentPath, (_e, evCx) => {
+            navBtn("hw-discovery-up", ownIcon("corner-left-up", ICON.md), "Parent folder", !parentPath, (_e, evCx) => {
               if (parentPath) this.loadRemoteDirs(targetMachine, parentPath, evCx);
             }),
           )
           .child(
-            navBtn("hw-discovery-home", "~", "Home-Verzeichnis", false, (_e, evCx) => {
+            navBtn("hw-discovery-home", ownIcon("house", ICON.md), "Home folder", false, (_e, evCx) => {
               this.loadRemoteDirs(targetMachine, "", evCx);
             }),
           )
@@ -1858,10 +1862,12 @@ export default class HwSidebar extends View {
         el.child(
           div()
             .id(`hw-folder-refresh-${folder.id}`)
+            .size(HIT)
+            .flex()
             .flex_none()
-            .px(SPACE.xs)
+            .items_center()
+            .justify_center()
             .rounded(RADIUS.sm)
-            .map(text("caption"))
             .text_color(t.muted)
             .hover((s) => s.bg(t.selected).text_color(t.foreground))
             .tooltip(`Rescan discovery root: ${folder.discoveryRoot.path}`)
@@ -1870,7 +1876,7 @@ export default class HwSidebar extends View {
               this.attemptedRoots.delete(folder.discoveryRoot.folderId);
               this.scanDiscoveryRoot(folder.discoveryRoot, evCx);
             })
-            .child("↻"),
+            .child(ownIcon("rotate-cw", ICON.sm)),
         ),
       )
       .when(Boolean(statusIndicator), (el) => el.child(statusIndicator))
@@ -2069,7 +2075,7 @@ export default class HwSidebar extends View {
             .map(text("meta"))
             .font_medium()
             .text_color(t.accent)
-            .child(div().flex_none().child("↕"))
+            .child(ownIcon("grip-vertical", ICON.sm))
             .child(
               div()
                 .flex_1()
@@ -2226,7 +2232,7 @@ export default class HwSidebar extends View {
                     .map(text("caption"))
                     .text_color(isSource ? t.accent : t.muted)
                     .tooltip("Drag to reorder")
-                    .child("⋮⋮"),
+                    .child(ownIcon("grip-vertical", ICON.sm)),
                 )
                 .child(
                   div()
@@ -2249,7 +2255,7 @@ export default class HwSidebar extends View {
                       .map(text("caption"))
                       .font_medium()
                       .text_color(t.accent)
-                      .child("↕ Zieht"),
+                      .child("Moving"),
                   ),
                 )
                 .when(Boolean(pinned), (el) =>
@@ -2259,7 +2265,7 @@ export default class HwSidebar extends View {
                       .map(text("caption"))
                       .text_color(t.accent)
                       .tooltip("Pinned")
-                      .child("★"),
+                      .child(icon("pin", ICON.sm)),
                   ),
                 )
                 .when(mergedCount > 1, (el) =>
@@ -2645,7 +2651,7 @@ export default class HwSidebar extends View {
                 cx.stop_propagation();
                 if (!checking()) run("space.new", { machine: group.name ?? "" });
               })
-              .child("+"),
+              .child(icon("plus", ICON.sm)),
           )
           .child(div().size(DOT.sm).rounded_full().flex_none().bg(group.connected ? t.ansi2 : t.dim))
           .child(icon(group.folded ? "chevron-right" : "chevron-down", ICON.sm)),
@@ -3661,7 +3667,7 @@ export default class HwSidebar extends View {
       aktivActions.push({
         key: "aktiv-pin",
         label: isPinned ? "Unpin" : "Pin",
-        glyph: "★",
+        icon: isPinned ? "pin-off" : "pin",
         active: isPinned,
         danger: false,
         run: () => {
@@ -3674,7 +3680,7 @@ export default class HwSidebar extends View {
         aktivActions.push({
           key: "aktiv-top",
           label: "Move to top",
-          glyph: "⤒",
+          ownIcon: "arrow-up-to-line",
           active: false,
           danger: false,
           run: () => {
@@ -3686,7 +3692,7 @@ export default class HwSidebar extends View {
         aktivActions.push({
           key: "aktiv-up",
           label: "Move up",
-          glyph: "↑",
+          ownIcon: "arrow-up",
           active: false,
           danger: false,
           run: () => {
@@ -3700,7 +3706,7 @@ export default class HwSidebar extends View {
         aktivActions.push({
           key: "aktiv-down",
           label: "Move down",
-          glyph: "↓",
+          ownIcon: "arrow-down",
           active: false,
           danger: false,
           run: () => {
@@ -3712,7 +3718,7 @@ export default class HwSidebar extends View {
         aktivActions.push({
           key: "aktiv-bottom",
           label: "Move to bottom",
-          glyph: "⤓",
+          ownIcon: "arrow-down-to-line",
           active: false,
           danger: false,
           run: () => {
@@ -3726,7 +3732,7 @@ export default class HwSidebar extends View {
         aktivActions.push({
           key: "aktiv-reset",
           label: "Reset order",
-          glyph: "↺",
+          ownIcon: "rotate-ccw",
           active: false,
           danger: false,
           run: () => {
@@ -3782,16 +3788,9 @@ export default class HwSidebar extends View {
         .cursor_pointer()
         .on_click(item.run)
         .child(
-          item.glyph
-            ? h_flex()
-                .w(14)
-                .flex_none()
-                .items_center()
-                .justify_center()
-                .text_size(ICON.md)
-                .text_color(item.active ? t.accent : t.muted)
-                .child(item.glyph)
-            : icon(item.icon, ICON.md).text_color(t.muted),
+          (item.ownIcon ? ownIcon(item.ownIcon, ICON.md) : icon(item.icon, ICON.md)).text_color(
+            item.active ? t.accent : t.muted,
+          ),
         )
         .child(div().flex_1().min_w(0).truncate().child(item.label))
         .when(item.active, (el) => el.child(icon("check", ICON.md).text_color(t.accent)));

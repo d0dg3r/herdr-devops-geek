@@ -296,7 +296,6 @@ export default class HwFiles extends View {
               .justify_center()
               .rounded(RADIUS.md)
               .cursor_pointer()
-              .text_size(ICON.md)
               .text_color(t.muted)
               .hover((s) => s.bg(t.hover).text_color(t.foreground))
               .tooltip("Refresh")
@@ -306,7 +305,7 @@ export default class HwFiles extends View {
                   this.loadDir(this.currentDir, this.currentMachine, evCx, { force: true });
                 }
               })
-              .child("↻"),
+              .child(svg("mods/hw-files/icons/rotate-cw.svg").size(ICON.md).flex_none()),
           ),
       )
       // Filter input
