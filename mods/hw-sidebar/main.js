@@ -4392,6 +4392,7 @@ export default class HwSidebar extends View {
                 spaceFolders: foldersState,
                 changed: this.changed,
                 homeDir: safeHome(),
+                openOnly: true,
               }),
             )
           : computeAgentOrder({

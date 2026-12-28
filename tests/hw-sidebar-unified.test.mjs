@@ -230,3 +230,40 @@ describe("hw-sidebar buildUnifiedRepoView", () => {
     assert.equal(pinnedView.activeEntries[0].pinned, true);
   });
 });
+
+describe("cached scan results", () => {
+  const root = { folderId: "f1", machine: null, path: "/w", ignored: [] };
+  const repos = [
+    { path: "/w/a/open", name: "open", machine: null, remoteUrl: "git@github.com:o/open.git", isWorktree: false },
+    { path: "/w/a/closed", name: "closed", machine: null, remoteUrl: null, isWorktree: false },
+    { path: "/w/b/open-wt", name: "open-wt", machine: null, remoteUrl: "git@github.com:o/open.git", isWorktree: true },
+  ];
+  const input = {
+    spaces: [{ id: "s1", name: "open", folder: "/w/a/open", machine: null }],
+    agents: [{ address: "t1", space: "s1", status: "working" }],
+    discoveryCache: { f1: repos },
+    discoveryConfig: { roots: [root] },
+    spaceFolders: { root: [{ id: "f1", name: "Work", spaces: [] }], projects: {} },
+    now: 1,
+  };
+  const names = (view) => view.folders.flatMap((folder) => folder.repos.map((repo) => repo.name));
+
+  it("builds the same view on every render", () => {
+    assert.deepEqual(buildUnifiedRepoView(input), buildUnifiedRepoView(input));
+  });
+
+  it("follows changes to ignored repos and machine colors", () => {
+    assert.deepEqual(names(buildUnifiedRepoView(input)), ["open", "closed"]);
+    const ignoring = { roots: [{ ...root, ignored: ["/w/a/closed"] }] };
+    assert.deepEqual(names(buildUnifiedRepoView({ ...input, discoveryConfig: ignoring })), ["open"]);
+    const colored = buildUnifiedRepoView({ ...input, machineColors: { local: "#123456" } });
+    const closed = colored.folders[0].repos.find((repo) => repo.name === "closed");
+    assert.equal(closed.pills[0].color, "#123456");
+  });
+
+  it("keeps the agent order when closed repos are left out", () => {
+    const openOnly = buildUnifiedRepoView({ ...input, openOnly: true });
+    assert.deepEqual(names(openOnly), ["open"]);
+    assert.deepEqual(computeUnifiedAgentOrder(openOnly), computeUnifiedAgentOrder(buildUnifiedRepoView(input)));
+  });
+});

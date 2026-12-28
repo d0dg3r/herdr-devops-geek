@@ -153,6 +153,56 @@ function resolveFolderNameById(folderId, spaceFolders) {
   return null;
 }
 
+// Scan results only change on a rescan, which replaces the array. Deriving their keys on every
+// render would cost most of the 50 ms after which Herdr aborts a render ("interrupted").
+const scanIndexCache = new WeakMap();
+const scanEntryCache = new WeakMap();
+
+function scanIndex(repos) {
+  let index = scanIndexCache.get(repos);
+  if (!index) {
+    index = new Map(repos.map((repo) => [canonicalRepoKey(repo.machine, repo.path), repo]));
+    scanIndexCache.set(repos, index);
+  }
+  return index;
+}
+
+/** Closed-repo entries of one Discovery Root. The result is shared: never mutate it. */
+function scanEntries(repos, root, machineColor) {
+  const signature = JSON.stringify([root.folderId, root.machine, root.path, root.ignored ?? [], machineColor]);
+  const cached = scanEntryCache.get(repos);
+  if (cached?.signature === signature) return cached.entries;
+  const ignoredSet = new Set(root.ignored ?? []);
+  const machineKey = normalizeMachineKey(root.machine);
+  const entries = [];
+  for (const repo of repos) {
+    const normPath = normalizePath(repo.path);
+    if (ignoredSet.has(normPath)) continue;
+    const remoteKey = normalizeGitRemoteUrl(repo.remoteUrl);
+    entries.push({
+      canonPathKey: canonicalRepoKey(root.machine, normPath),
+      groupKey: remoteKey ? `remote:${remoteKey}` : `name:${repo.name.toLowerCase()}`,
+      displayName: repoDisplayName(remoteKey, repo.name),
+      subfolderName: extractSubfolderName(normPath, root.path),
+      remoteKey,
+      item: {
+        kind: "discovered",
+        repo: { ...repo, path: normPath, machine: root.machine, folderId: root.folderId },
+        machine: root.machine,
+        machineKey,
+        machineColor,
+        isWorktree: Boolean(repo.isWorktree),
+        label: repo.isWorktree ? repo.name : null,
+        status: null,
+        active: false,
+        lastAt: 0,
+      },
+    });
+  }
+  scanEntryCache.set(repos, { signature, entries });
+  return entries;
+}
+
 /**
  * Builds the Unified Cross-Machine Repo View without modifying `space.folders`.
  * - Groups open Spaces + cached Discovered Repos by normalized Git remote URL.
@@ -160,6 +210,7 @@ function resolveFolderNameById(folderId, spaceFolders) {
  * - Keeps non-Git spaces separate under `otherSpaces`.
  * - Bundles multiple worktrees under the same Unified Repo with branch/worktree label.
  * - Optically merges identically-named Space Folders / Discovery Roots across machines.
+ * - `openOnly` leaves out repos without an open Space; enough for `computeUnifiedAgentOrder`.
  */
 export function buildUnifiedRepoView({
   spaces = [],
@@ -177,6 +228,7 @@ export function buildUnifiedRepoView({
   homeDir = null,
   now = Date.now(),
   aktivOrder = null,
+  openOnly = false,
 } = {}) {
   const spaceIndex = new Map();
   (Array.isArray(spaces) ? spaces : []).forEach((s, idx) => {
@@ -192,23 +244,16 @@ export function buildUnifiedRepoView({
     if (pane?.terminal) paneByTerm.set(pane.terminal, pane);
   }
 
-  const remoteByCanonicalPath = new Map();
-  const discoveredByCanonicalPath = new Map();
-
-  for (const [folderId, repos] of Object.entries(discoveryCache ?? {})) {
-    for (const repo of Array.isArray(repos) ? repos : []) {
-      const key = canonicalRepoKey(repo.machine, repo.path);
-      discoveredByCanonicalPath.set(key, { ...repo, folderId });
-      if (repo.remoteUrl) {
-        remoteByCanonicalPath.set(key, repo.remoteUrl);
-      }
-    }
-  }
-  for (const [canonKey, meta] of Object.entries(manualRemoteCache ?? {})) {
-    if (meta?.remoteUrl) {
-      remoteByCanonicalPath.set(canonKey, meta.remoteUrl);
-    }
-  }
+  // Later Discovery Roots win when two of them contain the same path.
+  const scanIndexes = Object.values(discoveryCache ?? {})
+    .filter(Array.isArray)
+    .map(scanIndex)
+    .reverse();
+  const discoveredAt = (key) => scanIndexes.find((index) => index.has(key))?.get(key) ?? null;
+  const remoteAt = (key) =>
+    manualRemoteCache?.[key]?.remoteUrl ||
+    scanIndexes.find((index) => index.get(key)?.remoteUrl)?.get(key).remoteUrl ||
+    null;
 
   const agentsBySpace = new Map();
   for (const agent of Array.isArray(agents) ? agents : []) {
@@ -260,9 +305,9 @@ export function buildUnifiedRepoView({
     const canonPathKey = canonicalRepoKey(machine, normFolder);
     openSpaceCanonKeys.add(canonPathKey);
 
-    const discMeta = discoveredByCanonicalPath.get(canonPathKey) ?? null;
+    const discMeta = discoveredAt(canonPathKey);
     const manualMeta = manualRemoteCache?.[canonPathKey] ?? null;
-    const rawRemote = remoteByCanonicalPath.get(canonPathKey) ?? null;
+    const rawRemote = remoteAt(canonPathKey);
     const remoteKey = normalizeGitRemoteUrl(rawRemote);
     const isGit = Boolean(remoteKey || discMeta || manualMeta?.isGit || space.branch);
 
@@ -340,39 +385,16 @@ export function buildUnifiedRepoView({
   for (const [folderId, repos] of Object.entries(discoveryCache ?? {})) {
     const root = rootByFolder.get(folderId);
     if (!root) continue;
-    const ignoredSet = new Set(root.ignored ?? []);
+    if (!Array.isArray(repos)) continue;
     const folderName = resolveFolderNameById(folderId, spaceFolders);
-    for (const repo of Array.isArray(repos) ? repos : []) {
-      const normPath = normalizePath(repo.path);
-      if (ignoredSet.has(normPath)) continue;
-      const canonPathKey = canonicalRepoKey(root.machine, normPath);
-      if (openSpaceCanonKeys.has(canonPathKey)) continue;
-
-      const remoteKey = normalizeGitRemoteUrl(repo.remoteUrl);
-      const groupKey = remoteKey ? `remote:${remoteKey}` : `name:${repo.name.toLowerCase()}`;
-      const entry = ensureRepoEntry({
-        groupKey,
-        displayName: repoDisplayName(remoteKey, repo.name),
-        folderName,
-        subfolderName: extractSubfolderName(normPath, root.path),
-        remoteKey,
-      });
-
-      entry.items.push({
-        kind: "discovered",
-        repo: { ...repo, path: normPath, machine: root.machine, folderId },
-        machine: root.machine,
-        machineKey: normalizeMachineKey(root.machine),
-        machineColor: resolveMachineColor(root.machine, machineColors, {
-          enabled: colorsEnabled,
-          themeColors,
-        }),
-        isWorktree: Boolean(repo.isWorktree),
-        label: repo.isWorktree ? repo.name : null,
-        status: null,
-        active: false,
-        lastAt: 0,
-      });
+    const machineColor = resolveMachineColor(root.machine, machineColors, {
+      enabled: colorsEnabled,
+      themeColors,
+    });
+    for (const scanned of scanEntries(repos, root, machineColor)) {
+      if (openSpaceCanonKeys.has(scanned.canonPathKey)) continue;
+      if (openOnly && !unifiedMap.has(scanned.groupKey)) continue;
+      ensureRepoEntry({ ...scanned, folderName }).items.push(scanned.item);
     }
   }
 
@@ -483,7 +505,6 @@ export function buildUnifiedRepoView({
         if (statusRank(repo.status) > statusRank(sub.status)) sub.status = repo.status;
       }
       const subfolders = [...subMap.values()]
-        .map((sub) => ({ ...sub, repos: sortRepos(sub.repos) }))
         .sort((a, b) => a.name.localeCompare(b.name));
       return { ...fg, repos: sortedAll, directRepos, subfolders };
     })
