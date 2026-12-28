@@ -3,6 +3,7 @@ import { View, div, image, svg } from "gpui-kit";
 import { Editor, EditorState, Input, InputState, ScrollHandle, TextView, h_flex, v_flex } from "gpui-base";
 import { appHome, checking, closeOverlay, exec, props, readTextFile, run, setShared, shared, theme, window } from "herdr";
 import {
+  externalBrowserUrl,
   isAllowedBrowserUrl,
   mapElementPointer,
   mapKeyEventToSidecarCommand,
@@ -41,7 +42,7 @@ import {
 import { DOT, ICON, RADIUS, ROW, SPACE, text } from "./style.js";
 
 const CACHE_INDEX_KEY = "hw-viewer.cacheIndex.v1";
-const SIDECAR_VERSION = 2;
+const SIDECAR_VERSION = 4;
 const TAB_TITLE_MAX_W = 130;
 const RAW_EDITOR_H = 600;
 const EMPTY_CARD_MAX_W = 380;
@@ -296,10 +297,15 @@ export default class HwViewer extends View {
   }
 
   pollBrowserFrame(cx) {
-    if (checking() || !this.alive || !this.sidecar || this.pollInFlight) return;
+    if (checking() || !this.alive || this.pollInFlight) return;
     if (window()?.visible === false) return;
     const activeTab = this.state.tabs.find((t) => t.id === this.state.activeId);
     if (!activeTab || activeTab.kind !== "browser") return;
+    if (!this.tabContent.has(activeTab.id)) {
+      this.ensureTabLoaded(activeTab, cx);
+      return;
+    }
+    if (!this.sidecar) return;
     this.pollInFlight = true;
     const sc = this.sidecar;
     cx.spawn(async (innerCx) => {
@@ -323,6 +329,10 @@ export default class HwViewer extends View {
           content.loading = false;
           content.error = null;
           content.browserState = "ready";
+          changed = true;
+        }
+        if (content && Boolean(content.blocked) !== Boolean(data.blocked)) {
+          content.blocked = Boolean(data.blocked);
           changed = true;
         }
         if (
@@ -374,7 +384,7 @@ export default class HwViewer extends View {
 
   openExternally(target) {
     if (checking() || !target) return;
-    exec("xdg-open", [target], { timeout: 10000 }).catch(() => {});
+    exec("xdg-open", [externalBrowserUrl(target)], { timeout: 10000 }).catch(() => {});
   }
 
   activateBrowserTab(tab, cx, { force = false } = {}) {
@@ -575,6 +585,8 @@ export default class HwViewer extends View {
     });
     if (paused) {
       this.browserState = transitionBrowserState(this.browserState, { type: "pause" });
+      // Not loaded yet: pollBrowserFrame starts it once the window shows this tab again.
+      this.tabContent.delete(tab.id);
       return;
     }
 
@@ -1084,6 +1096,33 @@ export default class HwViewer extends View {
                       .cursor_pointer()
                       .on_click(() => this.openExternally(tab.target))
                       .child("Open externally"),
+                  )
+              : content.blocked
+              ? v_flex()
+                  .p(SPACE.xl)
+                  .gap(SPACE.md)
+                  .items_start()
+                  .child(div().text_color(t.foreground).map(text("body")).font_medium().child("This site doesn't let the built-in browser in"))
+                  .child(
+                    div()
+                      .text_color(t.muted)
+                      .map(text("meta"))
+                      .child("Its Cloudflare check turns away remote-controlled browsers, so the page was stopped here. A login in your own browser stays there."),
+                  )
+                  .child(
+                    div()
+                      .id("hw-browser-blocked-ext")
+                      .px(SPACE.lg)
+                      .py(SPACE.sm)
+                      .rounded(RADIUS.md)
+                      .bg(t.accent)
+                      .text_color(t.background)
+                      .map(text("body"))
+                      .font_medium()
+                      .cursor_pointer()
+                      .hover((s) => s.opacity(0.85))
+                      .on_click(() => this.openExternally(tab.target))
+                      .child("Open in your browser"),
                   )
               : div()
                   .id(`hw-browser-viewport-${tab.id}`)

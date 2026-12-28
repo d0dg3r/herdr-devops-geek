@@ -26,6 +26,15 @@ export function isAllowedBrowserUrl(url) {
   return /^https?:\/\//i.test(String(url ?? "").trim());
 }
 
+/** The address for the system browser, without the one-time tokens of a Cloudflare check. */
+export function externalBrowserUrl(url) {
+  const raw = String(url ?? "");
+  const [, base, query, hash] = /^([^?#]*)(?:\?([^#]*))?(#.*)?$/s.exec(raw);
+  if (query === undefined) return raw;
+  const kept = query.split("&").filter((part) => !part.startsWith("__cf_chl_"));
+  return `${base}${kept.length > 0 ? `?${kept.join("&")}` : ""}${hash ?? ""}`;
+}
+
 export function serializeSidecarCommand(cmd) {
   if (!cmd || typeof cmd !== "object" || typeof cmd.type !== "string") {
     throw new Error("Invalid sidecar command");

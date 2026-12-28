@@ -17,7 +17,7 @@ const CACHE_DIR = process.argv[2] || path.join(os.homedir(), ".config", "herdr-a
 const STATE_FILE = path.join(CACHE_DIR, "sidecar.json");
 const PROFILE_DIR = path.join(CACHE_DIR, "browser-profile");
 const IDLE_TIMEOUT_MS = 10 * 60 * 1000;
-const SIDECAR_VERSION = 2;
+const SIDECAR_VERSION = 4;
 
 function findChromium() {
   for (const candidate of ["chromium", "google-chrome", "chromium-browser"]) {
@@ -180,6 +180,26 @@ function clampDim(val, fallback) {
   return Math.max(240, Math.min(2000, Math.round(num)));
 }
 
+// Cloudflares Prüfseite (Header `cf-mitigated: challenge`) lässt ferngesteuerte Browser nicht durch
+// und lädt sich endlos neu. Erkannt wird sie am Dokument, das gerade im Haupt-Frame steht.
+function isBlocked(tab) {
+  return Boolean(tab?.challengeLoader && tab.challengeLoader === tab.loaderId);
+}
+
+function stopIfBlocked(tab) {
+  if (!isBlocked(tab) || tab.stopped) return;
+  tab.stopped = true;
+  sendCdp("Emulation.setScriptExecutionDisabled", { value: true }, tab.sessionId);
+  sendCdp("Page.stopLoading", {}, tab.sessionId);
+}
+
+function resume(tab) {
+  if (!tab?.stopped) return;
+  tab.stopped = false;
+  tab.challengeLoader = null;
+  sendCdp("Emulation.setScriptExecutionDisabled", { value: false }, tab.sessionId);
+}
+
 function safeHttpUrl(url) {
   return typeof url === "string" && /^https?:\/\//i.test(url) ? url : "about:blank";
 }
@@ -260,6 +280,7 @@ function activateTab({ tabId, url, incognito = false, force = false }) {
         existing.sessionId,
       );
       if (force && nextUrl !== "about:blank") {
+        resume(existing);
         sendCdp("Page.navigate", { url: nextUrl }, existing.sessionId);
       }
       if (!paused) startScreencast(existing.sessionId);
@@ -385,6 +406,7 @@ function handleCommand(cmd) {
     return;
   }
 
+  if (["navigate", "reload", "back", "forward"].includes(cmd.type)) resume(targetTab);
   switch (cmd.type) {
     case "navigate":
       if (typeof cmd.url === "string" && /^https?:\/\//i.test(cmd.url)) {
@@ -544,6 +566,7 @@ cdpOut.on("data", (chunk) => {
       if (!tab) continue;
       tab.sessionId = sid;
       sendCdp("Page.enable", {}, sid);
+      sendCdp("Network.enable", {}, sid);
       sendCdp(
         "Emulation.setDeviceMetricsOverride",
         {
@@ -585,8 +608,25 @@ cdpOut.on("data", (chunk) => {
       continue;
     }
 
+    if (msg.method === "Network.responseReceived") {
+      const { type, frameId, loaderId, response } = msg.params ?? {};
+      const tab = type === "Document" && msg.sessionId ? findTabBySessionId(msg.sessionId) : null;
+      // Die ID des Haupt-Frames ist die des Targets.
+      if (!tab || frameId !== tab.targetId) continue;
+      const header = Object.entries(response?.headers ?? {}).find(([k]) => k.toLowerCase() === "cf-mitigated");
+      if (header && String(header[1]).toLowerCase() === "challenge") {
+        tab.challengeLoader = loaderId;
+        stopIfBlocked(tab);
+      }
+      continue;
+    }
+
     if (msg.method === "Page.frameNavigated" && msg.params?.frame?.parentId == null) {
       const tab = msg.sessionId ? findTabBySessionId(msg.sessionId) : null;
+      if (tab) {
+        tab.loaderId = msg.params.frame.loaderId;
+        stopIfBlocked(tab);
+      }
       if (typeof msg.params.frame.url === "string" && /^https?:\/\//i.test(msg.params.frame.url)) {
         if (tab) tab.url = msg.params.frame.url;
         if (tab && tab.tabId === activeTabId) currentUrl = msg.params.frame.url;
@@ -647,6 +687,7 @@ server = http.createServer(async (req, res) => {
         url: active?.url || currentUrl,
         tabId: activeTabId,
         incognito: Boolean(active?.incognito),
+        blocked: isBlocked(active),
         width: viewportWidth,
         height: viewportHeight,
       }),

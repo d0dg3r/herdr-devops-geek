@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   browserFrameRelPath,
+  externalBrowserUrl,
   isAllowedBrowserUrl,
   mapElementPointer,
   mapKeyEventToSidecarCommand,
@@ -22,6 +23,12 @@ describe("hw-viewer embedded browser protocol & validation", () => {
     assert.equal(normalizeBrowserUrl("javascript:alert(1)"), null);
     assert.equal(isAllowedBrowserUrl("http://localhost:3000"), true);
     assert.equal(isAllowedBrowserUrl("file:///etc/passwd"), false);
+  });
+
+  it("drops Cloudflare's one-time tokens from the address for the system browser", () => {
+    assert.equal(externalBrowserUrl("https://a.dev/x?__cf_chl_rt_tk=abc"), "https://a.dev/x");
+    assert.equal(externalBrowserUrl("https://a.dev/x?q=1&__cf_chl_tk=abc&r=a%20b#top"), "https://a.dev/x?q=1&r=a%20b#top");
+    assert.equal(externalBrowserUrl("https://a.dev/x#top"), "https://a.dev/x#top");
   });
 
   it("serializes commands and parses JSON-line sidecar events safely", () => {
