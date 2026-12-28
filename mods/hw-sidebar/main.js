@@ -1373,7 +1373,7 @@ export default class HwSidebar extends View {
 
     if (narrow) {
       const dotColor = space.status ? (t[space.status] ?? t.dim) : null;
-      return h_flex()
+      const railRow = h_flex()
         .flex_none()
         .justify_center()
         .child(
@@ -1417,6 +1417,7 @@ export default class HwSidebar extends View {
               ),
             ),
         );
+      return [railRow];
     }
 
     if (monochromeTree) {
