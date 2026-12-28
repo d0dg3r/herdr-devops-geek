@@ -76,7 +76,16 @@ import {
   unlinkDiscoveryRoot,
 } from "./discovery.js";
 import { filterFolderSections, filterUnifiedView, parseNameFilter } from "./filter.js";
-import { HOST_TAB_KEY, buildHostTabs, filterByHost, resolveHostTab, targetMachine } from "./hosts.js";
+import {
+  HOST_LIST_KEY,
+  HOST_TAB_KEY,
+  buildHostTabs,
+  filterByHost,
+  hostListForShare,
+  hostTabsFit,
+  resolveHostTab,
+  targetMachine,
+} from "./hosts.js";
 import {
   MACHINE_COLORS_KEY,
   MACHINE_PALETTE,
@@ -560,6 +569,9 @@ export default class HwSidebar extends View {
       if (!this.alive || checking()) return;
       if (list) {
         this.coreMachines = list;
+        // Kopfzeile und Agent-Liste sind eigene Instanzen und lesen die Rechner von hier.
+        const hosts = hostListForShare(list);
+        if (JSON.stringify(shared(HOST_LIST_KEY)) !== JSON.stringify(hosts)) setShared(HOST_LIST_KEY, hosts);
         innerCx.notify();
         this.refreshMachineTelemetry(innerCx);
       }
@@ -776,38 +788,22 @@ export default class HwSidebar extends View {
       .child(title);
   }
 
-  paletteTrigger(t, mac, width) {
+  paletteTrigger(t, mac) {
     const rawKeys = keys().find((k) => k.section === "global" && k.action === "app.palette")?.keys;
     const hint = formatShortcut(rawKeys, mac);
-    return h_flex()
-      .id("hw-palette-trigger")
-      .h(ROW.md)
-      .flex_1()
-      .min_w(0)
-      .items_center()
-      .px(SPACE.md)
-      .gap(SPACE.md)
-      .rounded(RADIUS.md)
-      .bg(t.hover)
-      .text_color(t.muted)
-      .hover((s) => s.bg(t.selected).text_color(t.foreground))
-      .cursor_pointer()
-      .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
-      .on_click(() => {
-        if (!checking()) run("app.palette");
-      })
-      .child(icon("search", ICON.md))
-      .child(div().flex_1().min_w(0).truncate().map(text("body")).child("Search or run"))
-      .when(Boolean(hint) && width >= 210, (el) => el.child(div().flex_none().map(text("caption")).child(hint)));
+    return this.button(t, "hw-palette-trigger", "search", `Search or run${hint ? ` (${hint})` : ""}`, () => {
+      if (!checking()) run("app.palette");
+    });
   }
 
-  renderTop(t, narrow, mac, width) {
+  renderTop(t, narrow, mac, width, opts, allSpaces, allAgents) {
     const mode = sidebarMode(layoutOptions());
     const label = narrow ? "Expand sidebar" : mode === "hide" ? "Hide sidebar" : "Fold sidebar";
     const toggle = this.button(t, "hw-sidebar-toggle", "sidebar", label, () => this.toggleSidebar());
     if (narrow) {
       return h_flex().size_full().pt(SPACE.lg).items_center().justify_center().child(toggle);
     }
+    const { tabs, inline } = this.hostTabs(allSpaces, allAgents, width);
     return h_flex()
       .size_full()
       .pt(SPACE.lg)
@@ -815,7 +811,13 @@ export default class HwSidebar extends View {
       .pr(SPACE.md)
       .gap(SPACE.xs)
       .items_center()
-      .child(this.paletteTrigger(t, mac, width))
+      .child(
+        div()
+          .flex_1()
+          .min_w(0)
+          .when(inline, (el) => el.child(this.renderHostTabs(t, tabs, opts))),
+      )
+      .child(this.paletteTrigger(t, mac))
       .child(toggle);
   }
 
@@ -3281,12 +3283,21 @@ export default class HwSidebar extends View {
       );
   }
 
-  /** Tabs oben in der Leiste: „All“ und ein Tab je Rechner. */
-  renderHostTabs(t, tabs, machineColors, colorsEnabled) {
+  /** Rechner-Tabs samt Auswahl. `inline`: Sie passen neben die Icons der Kopfzeile. */
+  hostTabs(allSpaces, allAgents, width) {
+    const groups = groupSpacesByMachine(allSpaces, { coreMachines: shared(HOST_LIST_KEY) });
+    const selected = resolveHostTab(shared(HOST_TAB_KEY), groups);
+    const tabs = buildHostTabs({ groups, selected, spaces: allSpaces, agents: allAgents });
+    const free = width - 2 * SPACE.md - 2 * (ROW.md + SPACE.xs);
+    return { groups, selected, tabs, inline: tabs.length > 0 && hostTabsFit(tabs, free) };
+  }
+
+  /** „All“ und ein Tab je Rechner. */
+  renderHostTabs(t, tabs, opts) {
+    const machineColors = shared(MACHINE_COLORS_KEY) ?? {};
+    const colorsEnabled = isMachineColorsEnabled(opts);
     return h_flex()
       .id("hw-host-tabs")
-      .mx(SPACE.md)
-      .mt(SPACE.xs)
       .gap(SPACE.xs)
       .flex_none()
       .flex_wrap()
@@ -3307,7 +3318,7 @@ export default class HwSidebar extends View {
             .h(ROW.sm)
             .max_w_full()
             .min_w(0)
-            .px(SPACE.md)
+            .px(SPACE.sm)
             .gap(SPACE.xs)
             .items_center()
             .rounded(RADIUS.md)
@@ -3344,9 +3355,7 @@ export default class HwSidebar extends View {
     const showHeaders = allGroups.length > 1;
     // Die schmale Leiste hat keine Tabs und zeigt darum immer alle Rechner.
     const host = narrow ? null : resolveHostTab(shared(HOST_TAB_KEY), allGroups);
-    const hostTabs = narrow
-      ? []
-      : buildHostTabs({ groups: allGroups, selected: host, spaces: allSpaces, agents: allAgents });
+    const { tabs: hostTabs, inline: tabsInTop } = this.hostTabs(allSpaces, allAgents, this.sidebarWidth);
     const { groups, spaces: hostSpaces, agents: hostAgents, discoveryConfig } = filterByHost(host, {
       groups: allGroups,
       spaces: allSpaces,
@@ -3567,7 +3576,7 @@ export default class HwSidebar extends View {
       );
       children = [...aktivItems, ...machineItems];
     }
-    const hostLabel = hostTabs.find((tab) => tab.active && tab.key !== null)?.label ?? null;
+    const hostLabel = host === null ? null : host === "local" ? "Local" : host;
     if ((filtering || host !== null) && children.length === 0) {
       children.push(
         div()
@@ -3628,8 +3637,8 @@ export default class HwSidebar extends View {
       .on_window_mouse_move((e, evCx) => {
         if (e.pressed_button !== "left") this.cancelAktivDrag(evCx);
       })
-      .when(hostTabs.length > 0, (el) =>
-        el.child(this.renderHostTabs(t, hostTabs, machineColors, colorsEnabled)),
+      .when(!narrow && hostTabs.length > 0 && !tabsInTop, (el) =>
+        el.child(this.renderHostTabs(t, hostTabs, opts).mx(SPACE.md).mt(SPACE.xs)),
       )
       .child(
         this.heading(t, narrow ? "" : "Spaces")
@@ -3657,9 +3666,8 @@ export default class HwSidebar extends View {
   /** Agents für die Liste unten, passend zum Rechner-Tab der Spaces-Zone. */
   hostAgents(narrow, allSpaces, allAgents) {
     if (narrow) return allAgents;
-    const groups = groupSpacesByMachine(allSpaces, { coreMachines: machines().filter((m) => m?.name) });
-    const host = resolveHostTab(shared(HOST_TAB_KEY), groups);
-    return filterByHost(host, { groups, spaces: allSpaces, agents: allAgents }).agents;
+    const { groups, selected } = this.hostTabs(allSpaces, allAgents, this.sidebarWidth);
+    return filterByHost(selected, { groups, spaces: allSpaces, agents: allAgents }).agents;
   }
 
   renderAgents(t, narrow, opts, allAgents, allTerminals, now, allSpaces) {
@@ -4404,7 +4412,7 @@ export default class HwSidebar extends View {
 
     switch (this.part) {
       case "top":
-        return this.renderTop(t, narrow, window()?.platform === "macos", width);
+        return this.renderTop(t, narrow, window()?.platform === "macos", width, opts, allSpaces, allAgents);
       case "foot":
         return this.renderFooter(t, narrow, allSpaces);
       case "agents":

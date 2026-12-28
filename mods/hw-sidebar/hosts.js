@@ -2,8 +2,13 @@
 // `null` steht überall für „All“, sonst gilt der Schlüssel aus machineKey() ("local" oder Name).
 
 import { machineKey, urgency } from "./model.js";
+import { DOT, SPACE } from "./style.js";
 
 export const HOST_TAB_KEY = "hw.sidebar.hostTab";
+export const HOST_LIST_KEY = "hw.sidebar.hosts";
+
+// Mittlere Zeichenbreite der Tab-Schrift (meta, medium), leicht aufgerundet.
+const TAB_CHAR_PX = 6.6;
 
 /**
  * Gespeicherte Auswahl gegen die bekannten Rechner prüfen. Unbekannte Rechner fallen auf „All“
@@ -13,6 +18,25 @@ export function resolveHostTab(stored, groups) {
   const list = Array.isArray(groups) ? groups : [];
   if (typeof stored !== "string" || list.length < 2) return null;
   return list.some((group) => group?.key === stored) ? stored : null;
+}
+
+/** Rechnerliste für den geteilten Speicher: nur, was die Tabs brauchen. */
+export function hostListForShare(coreMachines) {
+  return (Array.isArray(coreMachines) ? coreMachines : [])
+    .filter((machine) => machine?.name)
+    .map(({ name, state, temporary }) => ({ name, state: state ?? null, temporary: Boolean(temporary) }));
+}
+
+/**
+ * Passen die Tabs in eine Zeile mit `width` Pixeln? Für jeden Rechner ist der Status-Punkt
+ * eingerechnet, damit die Tabs nicht springen, sobald ein Agent wartet.
+ */
+export function hostTabsFit(tabs, width) {
+  const needed = tabs.reduce((sum, tab) => {
+    const dot = tab.key === null || tab.active ? 0 : SPACE.xs + DOT.sm;
+    return sum + [...tab.label].length * TAB_CHAR_PX + 2 * SPACE.sm + dot;
+  }, SPACE.xs * Math.max(0, tabs.length - 1));
+  return needed <= width;
 }
 
 /**

@@ -3,6 +3,8 @@ import { describe, it } from "node:test";
 import {
   buildHostTabs,
   filterByHost,
+  hostListForShare,
+  hostTabsFit,
   resolveHostTab,
   targetMachine,
 } from "../mods/hw-sidebar/hosts.js";
@@ -92,6 +94,25 @@ describe("host tabs", () => {
     assert.deepEqual(view.ungroupedRepos.map((repo) => repo.name), ["alpha", "local-only"]);
     assert.deepEqual(view.ungroupedRepos[0].pills.map((pill) => pill.machineKey), ["local"]);
     assert.deepEqual(view.activeEntries.map((entry) => entry.space.id), ["l1"]);
+  });
+
+  it("fits typical machines beside the header icons and wraps longer lists", () => {
+    const tabsFor = (...names) =>
+      buildHostTabs({
+        groups: groupSpacesByMachine([], { coreMachines: names.map((name) => ({ name, state: "connected" })) }),
+      });
+    const free = 288 - 16 - 64; // Leistenbreite ohne Rand, Suche und Einklapp-Knopf
+    assert.equal(hostTabsFit(tabsFor("base"), free), true);
+    assert.equal(hostTabsFit(tabsFor("mac-01", "z13"), free), true);
+    assert.equal(hostTabsFit(tabsFor("mac-01", "z13", "workstation"), free), false);
+  });
+
+  it("shares only the machine fields the tabs need", () => {
+    assert.deepEqual(
+      hostListForShare([{ name: "base", state: "connected", target: "base.example", temporary: false }, {}, null]),
+      [{ name: "base", state: "connected", temporary: false }],
+    );
+    assert.deepEqual(hostListForShare(undefined), []);
   });
 
   it("targets the selected host for new spaces, else the active one", () => {
