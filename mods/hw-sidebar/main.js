@@ -153,6 +153,7 @@ import {
   parseMachineTelemetryOutput,
   telemetryTone,
 } from "./telemetry.js";
+import { BlockCache, INLINE_ROWS, chunkRows } from "./blocks.js";
 import { LookupQueue } from "./lookups.js";
 import { DOT, FONT, HIT, ICON, RADIUS, ROW, SPACE, text } from "./style.js";
 
@@ -333,6 +334,29 @@ async function fetchCoreMachines() {
   }
 }
 
+const FIRST_REFRESH_MS = 300;
+const PALETTE_HINT_MS = 60_000;
+
+/** Draws one block of a BlockCache; props cannot carry functions, so it finds its block by id. */
+const ROW_BLOCKS = new Map();
+let rowBlockId = 0;
+class RowBlock extends View {
+  init(opts) {
+    this.block = ROW_BLOCKS.get(opts?.id) ?? null;
+    ROW_BLOCKS.delete(opts?.id);
+  }
+
+  render() {
+    return v_flex().w_full().gap(SPACE.xxs).map(text("body")).children(this.block?.draw(theme()) ?? []);
+  }
+}
+
+function createRowBlock(cx, block) {
+  const id = ++rowBlockId;
+  ROW_BLOCKS.set(id, block);
+  return cx.new(RowBlock, { id });
+}
+
 export default class HwSidebar extends View {
   init(_props, cx) {
     const opts = props() ?? {};
@@ -346,6 +370,7 @@ export default class HwSidebar extends View {
     this.remoteCache = readJsonStorage(MANUAL_REMOTE_CACHE_KEY, {});
     if (!this.remoteCache || typeof this.remoteCache !== "object") this.remoteCache = {};
     this.lookups = new LookupQueue();
+    this.blocks = new BlockCache(createRowBlock);
     this.forkCache = {};
     this.scanningRoots = new Set();
     this.attemptedRoots = new Set();
@@ -480,9 +505,13 @@ export default class HwSidebar extends View {
         }
       });
     } else if (this.part === "spaces") {
-      this.refreshMachines(cx);
-      this.refreshAllDiscoveryRoots(cx);
-      this.refreshMachineTelemetry(cx);
+      // Starting processes stalls the app; let the first render go first.
+      cx.timer.after(FIRST_REFRESH_MS, (timerCx) => {
+        if (!this.alive) return;
+        this.refreshMachines(timerCx);
+        this.refreshAllDiscoveryRoots(timerCx);
+        this.refreshMachineTelemetry(timerCx);
+      });
       cx.timer.every(15000, (timerCx) => {
         if (!this.alive || !window()?.visible) return;
         this.refreshMachines(timerCx);
@@ -501,6 +530,7 @@ export default class HwSidebar extends View {
 
   close() {
     this.alive = false;
+    this.blocks?.close();
     for (const input of [...Object.values(this.answerInputs ?? {}), ...(this.freeAnswerInputs ?? [])]) {
       input?.release?.();
     }
@@ -789,8 +819,12 @@ export default class HwSidebar extends View {
   }
 
   paletteTrigger(t, mac) {
-    const rawKeys = keys().find((k) => k.section === "global" && k.action === "app.palette")?.keys;
-    const hint = formatShortcut(rawKeys, mac);
+    // Listing every shortcut costs several ms, and this one hardly ever changes.
+    if (!this.paletteHint || Date.now() - this.paletteHint.at > PALETTE_HINT_MS) {
+      const rawKeys = keys().find((k) => k.section === "global" && k.action === "app.palette")?.keys;
+      this.paletteHint = { at: Date.now(), text: formatShortcut(rawKeys, mac) };
+    }
+    const hint = this.paletteHint.text;
     return this.button(t, "hw-palette-trigger", "search", `Search or run${hint ? ` (${hint})` : ""}`, () => {
       if (!checking()) run("app.palette");
     });
@@ -2053,6 +2087,48 @@ export default class HwSidebar extends View {
       );
   }
 
+  /** A run of rows of one height: short ones in place, long ones in nested views that keep their drawing. */
+  renderRowBlocks(t, key, rows, print, draw) {
+    if (rows.length <= INLINE_ROWS || checking()) return rows.flatMap((row) => draw(t, row));
+    return chunkRows(rows).map((chunk, i) => {
+      const view = this.blocks.want(
+        `${key}#${i}`,
+        `${this.sidebarWidth}\n${chunk.map(print).join("\n")}`,
+        (blockTheme) => chunk.flatMap((row) => draw(blockTheme, row)),
+      );
+      const height = chunk.length * (ROW.md + SPACE.xxs) - SPACE.xxs;
+      return div().flex_none().w_full().h(height).when(Boolean(view), (el) => el.child(view));
+    });
+  }
+
+  renderDiscoveredRepos(t, key, repos, opts) {
+    return this.renderRowBlocks(
+      t,
+      `discovered:${key}`,
+      repos,
+      (repo) => `${repo.folderId}|${repo.machine ?? ""}|${repo.path}|${repo.name}|${repo.isWorktree ? 1 : 0}`,
+      (rowTheme, repo) => [this.renderDiscoveredRepoRow(rowTheme, repo, opts)],
+    );
+  }
+
+  /** Tree rows of the repo view, without agents. The print includes what a click would run. */
+  renderUnifiedRepos(t, key, repos, now, opts) {
+    return this.renderRowBlocks(
+      t,
+      `unified:${key}`,
+      repos,
+      (repo) =>
+        JSON.stringify([
+          repo.key, repo.name, repo.path, repo.hasWorktrees, repo.hasOpenSpace, repo.status,
+          repo.agents?.length > 0, resolveUnifiedRepoClick(repo),
+          shouldShowTreePills(repo)
+            ? (repo.pills ?? []).map((pill) => [pill.machineKey, pill.isOpen, pill.color, resolveMachinePillClick(pill)])
+            : null,
+        ]),
+      (rowTheme, repo) => this.renderUnifiedRepoRow(rowTheme, repo, now, { ...opts, showAgents: false }),
+    );
+  }
+
   renderDiscoverySubfolderRow(t, subfolder) {
     const statusIndicator = subfolder.folded ? folderStatusDot(t, subfolder.status, DOT.sm) : null;
     return h_flex()
@@ -3033,18 +3109,18 @@ export default class HwSidebar extends View {
               for (const item of grouped.directSpaces) {
                 pushConsolidated(item, true, 22);
               }
-              for (const repo of grouped.directRepos) {
-                spaceItems.push(this.renderDiscoveredRepoRow(t, repo, { indent: indentAt(1) }));
-              }
+              spaceItems.push(
+                ...this.renderDiscoveredRepos(t, `${group.key}:${folder.id}`, grouped.directRepos, { indent: indentAt(1) }),
+              );
               for (const subfolder of grouped.subfolders) {
                 spaceItems.push(this.renderDiscoverySubfolderRow(t, subfolder));
                 if (!subfolder.folded) {
                   for (const item of subfolder.spaces) {
                     pushConsolidated(item, true, 30);
                   }
-                  for (const repo of subfolder.repos) {
-                    spaceItems.push(this.renderDiscoveredRepoRow(t, repo, { indent: indentAt(2) }));
-                  }
+                  spaceItems.push(
+                    ...this.renderDiscoveredRepos(t, `${group.key}:${subfolder.key}`, subfolder.repos, { indent: indentAt(2) }),
+                  );
                 }
               }
             } else {
@@ -3052,9 +3128,7 @@ export default class HwSidebar extends View {
                 pushConsolidated(item, true);
               }
               if (!narrow && Array.isArray(folder.discoveredRepos)) {
-                for (const repo of folder.discoveredRepos) {
-                  spaceItems.push(this.renderDiscoveredRepoRow(t, repo));
-                }
+                spaceItems.push(...this.renderDiscoveredRepos(t, `${group.key}:${folder.id}`, folder.discoveredRepos));
               }
             }
           }
@@ -3381,6 +3455,7 @@ export default class HwSidebar extends View {
     const nameFilter = narrow ? "" : this.nameFilter;
     const filtering = parseNameFilter(nameFilter).length > 0;
     let children;
+    this.blocks.begin();
     if (sidebarView === "repos" && !narrow) {
       if (cx) this.ensureManualRemotes(allSpaces, allAgents, allPanes, cx);
       const aktivOrder = embedAgents ? this.readAktivOrder() : null;
@@ -3435,16 +3510,13 @@ export default class HwSidebar extends View {
             .child(div().map(text("caption")).text_color(t.muted).child(String(fg.repos.length))),
         );
         if (!isExpanded) continue;
-        for (const repo of fg.directRepos ?? fg.repos) {
-          children.push(
-            ...this.renderUnifiedRepoRow(t, repo, now, {
-              insideFolder: true,
-              indent: indentAt(1),
-              showAgents: false,
-              colorsEnabled,
-            }),
-          );
-        }
+        children.push(
+          ...this.renderUnifiedRepos(t, fg.key, fg.directRepos ?? fg.repos, now, {
+            insideFolder: true,
+            indent: indentAt(1),
+            colorsEnabled,
+          }),
+        );
         for (const sub of fg.subfolders ?? []) {
           const subFolded = foldedSubfolders.has(sub.key);
           const subIndicator = subFolded ? folderStatusDot(t, sub.status, DOT.sm) : null;
@@ -3479,27 +3551,18 @@ export default class HwSidebar extends View {
               .child(div().map(text("caption")).text_color(t.muted).child(String(sub.repos.length))),
           );
           if (subFolded) continue;
-          for (const repo of sub.repos) {
-            children.push(
-              ...this.renderUnifiedRepoRow(t, repo, now, {
-                insideFolder: true,
-                indent: indentAt(2),
-                showAgents: false,
-                colorsEnabled,
-              }),
-            );
-          }
+          children.push(
+            ...this.renderUnifiedRepos(t, `${fg.key}:${sub.key}`, sub.repos, now, {
+              insideFolder: true,
+              indent: indentAt(2),
+              colorsEnabled,
+            }),
+          );
         }
       }
-      for (const repo of unified.ungroupedRepos) {
-        children.push(
-          ...this.renderUnifiedRepoRow(t, repo, now, {
-            insideFolder: false,
-            showAgents: false,
-            colorsEnabled,
-          }),
-        );
-      }
+      children.push(
+        ...this.renderUnifiedRepos(t, "ungrouped", unified.ungroupedRepos, now, { insideFolder: false, colorsEnabled }),
+      );
       if (unified.otherSpaces.length > 0) {
         children.push(
           h_flex()
@@ -3541,7 +3604,7 @@ export default class HwSidebar extends View {
               coreMachines: this.coreMachines,
               agentsBySpace,
               terminals: allTerminals,
-              panes: panes(),
+              panes: allPanes,
               changed: this.changed,
               homeDir,
               now,
@@ -3574,6 +3637,7 @@ export default class HwSidebar extends View {
       );
       children = [...aktivItems, ...machineItems];
     }
+    if (cx && !checking()) this.blocks.commit(cx);
     const hostLabel = host === null ? null : host === "local" ? "Local" : host;
     if ((filtering || host !== null) && children.length === 0) {
       children.push(
@@ -4330,6 +4394,19 @@ export default class HwSidebar extends View {
     return middleTruncate(full, nameCharBudget(width - reservedPx));
   }
 
+  /** Only the agent keys need the order, so it is worked out right after the render, not inside it. */
+  scheduleAgentOrder(cx, compute) {
+    if (checking() || !cx) return;
+    const waiting = this.nextAgentOrder;
+    this.nextAgentOrder = compute;
+    if (waiting) return;
+    cx.timer.after(0, () => {
+      const next = this.nextAgentOrder;
+      this.nextAgentOrder = null;
+      if (this.alive && next) setAgentOrder(next());
+    });
+  }
+
   render(cx) {
     const t = theme();
     if (this.menu === "machines") {
@@ -4376,14 +4453,15 @@ export default class HwSidebar extends View {
       this.trackAgents(allAgents, now);
       this.syncQuestions(allAgents, allTerminals, cx);
       const sidebarView = shared(SIDEBAR_VIEW_KEY) === "repos" ? "repos" : "machines";
-      const agentOrder =
-        mode === "spaces" && sidebarView === "repos"
+      const allPanes = mode === "spaces" && sidebarView === "repos" ? panes() : null;
+      this.scheduleAgentOrder(cx, () =>
+        allPanes
           ? computeUnifiedAgentOrder(
               buildUnifiedRepoView({
                 spaces: allSpaces,
                 agents: allAgents,
                 terminals: allTerminals,
-                panes: panes(),
+                panes: allPanes,
                 discoveryCache: this.discoveryCache,
                 manualRemoteCache: this.remoteCache,
                 discoveryConfig: this.readDiscoveryConfig(),
@@ -4405,8 +4483,8 @@ export default class HwSidebar extends View {
               foldedMachines: readFoldedMachines(),
               spaceFolders: foldersState,
               homeDir: safeHome(),
-            });
-      if (!checking()) setAgentOrder(agentOrder);
+            }),
+      );
     }
 
     switch (this.part) {

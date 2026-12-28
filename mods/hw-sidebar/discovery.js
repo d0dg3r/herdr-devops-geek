@@ -321,6 +321,17 @@ export function toggleSubfolderFold(foldedList, key) {
   return [...next];
 }
 
+const repoParentDirCache = new WeakMap();
+
+/** `relativeParentDir`, remembered per repo object. */
+function repoParentDir(rootPath, repo) {
+  const cached = repo && repoParentDirCache.get(repo);
+  if (cached?.rootPath === rootPath) return cached.dir;
+  const dir = relativeParentDir(rootPath, repo?.path ?? "");
+  if (repo) repoParentDirCache.set(repo, { rootPath, dir });
+  return dir;
+}
+
 const SUBFOLDER_STATUS_RANK = { blocked: 4, done: 3, working: 2, idle: 1 };
 
 export function groupDiscoverySubfolders({
@@ -347,7 +358,7 @@ export function groupDiscoverySubfolders({
   }
 
   for (const repo of Array.isArray(discoveredRepos) ? discoveredRepos : []) {
-    const relDir = relativeParentDir(rootPath, repo?.path ?? "");
+    const relDir = repoParentDir(rootPath, repo);
     if (!relDir) directRepos.push(repo);
     else ensureDir(relDir).repos.push(repo);
   }
@@ -379,6 +390,28 @@ export function groupDiscoverySubfolders({
     });
 
   return { directSpaces, directRepos, subfolders };
+}
+
+// A rescan replaces the scan array, so what is derived from one stays valid as long as it exists.
+const scannedReposCache = new WeakMap();
+
+/** Keys and row data of a Discovery Root's scan, in scan order and as `byName`. Shared: never mutate. */
+function scannedRepos(repos, root) {
+  if (!Array.isArray(repos)) return Object.assign([], { byName: [] });
+  const signature = JSON.stringify([root.folderId, root.machine]);
+  const cached = scannedReposCache.get(repos);
+  if (cached?.signature === signature) return cached.entries;
+  const entries = repos.map((repo) => {
+    const normPath = normalizePath(repo.path);
+    return {
+      normPath,
+      canonKey: canonicalRepoKey(root.machine, normPath),
+      repo: { ...repo, path: normPath, machine: root.machine, folderId: root.folderId },
+    };
+  });
+  entries.byName = [...entries].sort((a, b) => a.repo.name.localeCompare(b.repo.name));
+  scannedReposCache.set(repos, { signature, entries });
+  return entries;
 }
 
 /**
@@ -421,9 +454,8 @@ export function mergeDiscoveredIntoFolders({
     const root = rootByFolder.get(entry.folder.id);
     if (!root) continue;
     const currentIds = new Set((entry.folder.spaces ?? []).map((s) => s.id));
-    const cachedRepos = Array.isArray(scanCache?.[root.folderId]) ? scanCache[root.folderId] : [];
-    for (const repo of cachedRepos) {
-      const matchingSpaces = spacesByCanonical.get(canonicalRepoKey(root.machine, repo.path)) ?? [];
+    for (const { canonKey } of scannedRepos(scanCache?.[root.folderId], root)) {
+      const matchingSpaces = spacesByCanonical.get(canonKey) ?? [];
       for (const matched of matchingSpaces) {
         if (manuallyAssignedSpaceIds.has(matched.id) && !currentIds.has(matched.id)) {
           matchedElsewhere.add(`${entry.folder.id}::${matched.id}`);
@@ -444,39 +476,26 @@ export function mergeDiscoveredIntoFolders({
       activeSpaces.map((s) => canonicalRepoKey(s.machine, s.folder)),
     );
     const activeIds = new Set(activeSpaces.map((s) => s.id));
-    const discovered = [];
-
-    const cachedRepos = Array.isArray(scanCache?.[root.folderId]) ? scanCache[root.folderId] : [];
-    for (const repo of cachedRepos) {
-      const normPath = normalizePath(repo.path);
-      if (ignoredSet.has(normPath)) continue;
-      const canonKey = canonicalRepoKey(root.machine, normPath);
-      const matchingSpaces = spacesByCanonical.get(canonKey) ?? [];
-      if (matchingSpaces.length > 0) {
-        for (const openSpace of matchingSpaces) {
-          if (matchedElsewhere.has(`${entry.folder.id}::${openSpace.id}`)) continue;
-          if (!activeIds.has(openSpace.id)) {
-            activeIds.add(openSpace.id);
-            claimedOpenSpaceIds.add(openSpace.id);
-            activeSpaces.push(openSpace);
-          }
+    const scanned = scannedRepos(scanCache?.[root.folderId], root);
+    for (const { canonKey, normPath } of scanned) {
+      const matchingSpaces = spacesByCanonical.get(canonKey);
+      if (!matchingSpaces || ignoredSet.has(normPath)) continue;
+      for (const openSpace of matchingSpaces) {
+        if (matchedElsewhere.has(`${entry.folder.id}::${openSpace.id}`)) continue;
+        if (!activeIds.has(openSpace.id)) {
+          activeIds.add(openSpace.id);
+          claimedOpenSpaceIds.add(openSpace.id);
+          activeSpaces.push(openSpace);
         }
-        activeCanonical.add(canonKey);
-        continue;
       }
-      if (activeCanonical.has(canonKey)) continue;
-
-      if (!narrow) {
-        discovered.push({
-          ...repo,
-          path: normPath,
-          machine: root.machine,
-          folderId: root.folderId,
-        });
-      }
+      activeCanonical.add(canonKey);
     }
+    const discovered = narrow
+      ? []
+      : scanned.byName
+          .filter(({ canonKey, normPath }) => !activeCanonical.has(canonKey) && !ignoredSet.has(normPath))
+          .map(({ repo }) => repo);
 
-    discovered.sort((a, b) => a.name.localeCompare(b.name));
     return {
       kind: "folder",
       folder: {

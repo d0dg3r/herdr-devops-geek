@@ -146,10 +146,12 @@ export default class HwFiles extends View {
     const gen = ++this.loadGen;
     const { command, args } = buildListDirCommand(dir);
 
-    cx.spawn(async (innerCx) => {
+    // Render asks for the folder too, and starting a process inside it stalls the app.
+    cx.timer.after(0, (timerCx) => timerCx.spawn(async (innerCx) => {
+      if (!this.alive || gen !== this.loadGen) return;
       try {
         const res = await exec(command, args, {
-          on: this.currentMachine ?? undefined,
+          on: normMachine ?? undefined,
           timeout: 15000,
         });
         if (!this.alive || gen !== this.loadGen) return;
@@ -182,7 +184,7 @@ export default class HwFiles extends View {
         this.error = "Could not connect to the machine.";
         innerCx.notify();
       }
-    });
+    }));
   }
 
   openEntry(entry, cx) {

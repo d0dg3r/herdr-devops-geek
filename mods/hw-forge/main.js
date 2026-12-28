@@ -95,6 +95,11 @@ function writeCache(cache) {
   } catch {}
 }
 
+/** Render asks for refreshes too, and starting a process inside it costs most of Herdr's ~50 ms limit. */
+function spawnAfterRender(cx, job) {
+  cx.timer.after(0, (timerCx) => timerCx.spawn(job));
+}
+
 function shellQuote(value) {
   return `'${String(value).replace(/'/g, "'\\''")}'`;
 }
@@ -538,7 +543,7 @@ export default class HwForge extends View {
 
   pollNotifications(cx) {
     if (checking() || !this.alive) return;
-    cx.spawn(async (innerCx) => {
+    spawnAfterRender(cx, async (innerCx) => {
       const collected = await this.fetchAllNotifications();
       if (!this.alive || checking()) return;
       this.notifications = collected;
@@ -619,7 +624,7 @@ export default class HwForge extends View {
       return;
     }
     this.loading = !hydrated;
-    cx.spawn(async (innerCx) => {
+    spawnAfterRender(cx, async (innerCx) => {
       try {
         const { targets, remotes, unmatchedHost } = await this.resolveTargetsForContext(ctx, { force });
         if (!this.alive || gen !== this.repoGen) return;
@@ -721,7 +726,7 @@ export default class HwForge extends View {
     const kind = this.inboxTab === "prs" ? "pr" : "issue";
     this.loading = true;
     this.error = null;
-    cx.spawn(async (innerCx) => {
+    spawnAfterRender(cx, async (innerCx) => {
       const results = [];
       for (const forge of forges) {
         try {
