@@ -186,6 +186,111 @@ export function parseLinkClickToRequest(click) {
   return null;
 }
 
+// Herdr liefert für Dateilinks in Remote-Terminals immer path: null.
+export function isUnresolvedRemoteFile(click) {
+  return click?.link?.kind === "file" && !click.link.path && Boolean(click.source?.machine);
+}
+
+const LINE_SUFFIX = /(?::(\d+)(?::\d+|-\d+)?:?|#L(\d+)(?:-L?\d+)?)$/;
+
+function normalizeRemotePath(input) {
+  const home = input === "~" || input.startsWith("~/");
+  const parts = [];
+  for (const part of (home ? input.slice(1) : input).split("/")) {
+    if (!part || part === ".") continue;
+    if (part === "..") {
+      if (parts.length > 0 && parts[parts.length - 1] !== "..") parts.pop();
+      else if (home) parts.push("..");
+      continue;
+    }
+    parts.push(part);
+  }
+  if (home) return parts.length > 0 ? `~/${parts.join("/")}` : "~";
+  return `/${parts.join("/")}`;
+}
+
+function absoluteRemotePath(raw, cwd) {
+  if (raw.startsWith("/") || raw === "~" || raw.startsWith("~/")) return normalizeRemotePath(raw);
+  if (typeof cwd !== "string" || !cwd.startsWith("/")) return null;
+  return normalizeRemotePath(`${cwd}/${raw}`);
+}
+
+function parseFileUri(raw) {
+  const rest = raw.replace(/^file:/i, "");
+  const withoutHost = rest.startsWith("//") ? rest.slice(2).replace(/^[^/]*/, "") : rest;
+  const [beforeHash, fragment = ""] = withoutHost.split("#");
+  const encoded = beforeHash.split("?")[0];
+  let decoded = encoded;
+  try {
+    decoded = decodeURIComponent(encoded);
+  } catch {}
+  const anchor = /^L(\d+)/.exec(fragment);
+  return { path: decoded, line: anchor ? Number(anchor[1]) : null };
+}
+
+/**
+ * Mögliche Zielpfade eines Remote-Dateilinks, in Prüfreihenfolge.
+ * Der wörtliche Dateiname kommt zuerst, danach die Variante ohne Zeilenangabe.
+ * Pfade mit `~/` löst erst die Remote-Shell auf.
+ */
+export function remoteFileCandidates(click) {
+  if (!isUnresolvedRemoteFile(click)) return [];
+  const raw = String(click.link.raw ?? "").trim();
+  if (!raw || /[\u0000-\u001f]/.test(raw)) return [];
+  const cwd = click.source.cwd;
+  const line = Number.isInteger(click.link.line) && click.link.line > 0 ? click.link.line : null;
+  const found = [];
+  const add = (path, at) => {
+    const resolved = path ? absoluteRemotePath(path, cwd) : null;
+    if (resolved && !found.some((c) => c.path === resolved)) found.push({ path: resolved, line: at });
+  };
+
+  if (/^file:/i.test(raw)) {
+    const uri = parseFileUri(raw);
+    if (uri.path.startsWith("/")) add(uri.path, line ?? uri.line);
+    return found;
+  }
+
+  const suffix = LINE_SUFFIX.exec(raw);
+  if (suffix && suffix.index > 0) {
+    add(raw, null);
+    add(raw.slice(0, suffix.index), line ?? (Number(suffix[1] ?? suffix[2]) || null));
+  } else {
+    add(raw, line);
+  }
+  return found;
+}
+
+/** Gibt den Index des ersten vorhandenen regulären Kandidaten und dessen absoluten Pfad aus. */
+export function buildRemoteFileProbe(candidates) {
+  const script = [
+    "i=0",
+    'for p in "$@"; do',
+    '  case "$p" in',
+    '    "~") p="$HOME" ;;',
+    '    "~/"*) p="$HOME/${p#??}" ;;',
+    "  esac",
+    '  if [ -f "$p" ]; then printf "%s\\n%s" "$i" "$p"; exit 0; fi',
+    "  i=$((i + 1))",
+    "done",
+    "exit 1",
+  ].join("\n");
+  return { command: "sh", args: ["-c", script, "sh", ...candidates.map((c) => c.path)] };
+}
+
+export function resolveRemoteFileClick(click, candidates, stdout) {
+  const out = String(stdout ?? "");
+  const cut = out.indexOf("\n");
+  if (cut < 0) return null;
+  const candidate = candidates[Number(out.slice(0, cut))];
+  const path = out.slice(cut + 1);
+  if (!candidate || !path.startsWith("/")) return null;
+  return {
+    ...click,
+    link: { ...click.link, path: normalizeRemotePath(path), line: candidate.line ?? undefined },
+  };
+}
+
 export function resolveLinkAction(click, linkMode) {
   const req = parseLinkClickToRequest(click);
   if (!req) return { action: "pass" };

@@ -18,6 +18,7 @@ import {
   buildRelativeCachePath,
   formatBytes,
   isWithinRemoteBinaryLimit,
+  parseCksum,
   planLruEviction,
   touchCacheEntry,
 } from "./cache.js";
@@ -352,6 +353,7 @@ export default class HwViewer extends View {
   }
 
   async recordCacheEntry(key, relPath, size) {
+    const previous = this.cacheIndex.find((e) => e?.key === key);
     this.cacheIndex = touchCacheEntry(this.cacheIndex, {
       key,
       relPath,
@@ -361,9 +363,11 @@ export default class HwViewer extends View {
     const plan = planLruEviction(this.cacheIndex, CACHE_LIMIT_BYTES);
     this.cacheIndex = plan.keep;
     writeCacheIndex(this.cacheIndex);
-    for (const stale of plan.evict) {
+    const staleEntries = [...plan.evict];
+    if (previous?.relPath && previous.relPath !== relPath) staleEntries.push(previous);
+    for (const stale of staleEntries) {
       try {
-        await fs.rm(`${appHome()}/${stale.relPath}`, { force: true });
+        await fs.unlink(`${appHome()}/${stale.relPath}`);
       } catch {}
     }
   }
@@ -485,47 +489,70 @@ export default class HwViewer extends View {
 
   async materializeLocalFile(tab) {
     const cacheDir = await this.ensureCacheDir();
-    const fileName = buildCacheFileName({ machine: tab.machine, path: tab.target });
-    const relPath = buildRelativeCachePath(fileName);
-    const absPath = `${cacheDir}/${fileName}`;
+    const source = { machine: tab.machine, path: tab.target };
+    const key = buildRelativeCachePath(buildCacheFileName(source));
+    const stage = `${cacheDir}/.stage-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const encoded = `${stage}.b64`;
 
-    if (tab.machine) {
-      const sizeRes = await exec(
-        "sh",
-        ["-c", `wc -c < ${shellQuote(tab.target)}`],
-        { on: tab.machine, timeout: 10000 },
-      );
-      const byteSize = Number.parseInt(String(sizeRes.stdout ?? "").trim(), 10);
-      if (!isWithinRemoteBinaryLimit(byteSize)) {
-        throw new Error(
-          `Remote file too large (${formatBytes(byteSize)}, limit ${formatBytes(REMOTE_BINARY_LIMIT_BYTES)}).`,
+    try {
+      let expectedSize = null;
+      if (tab.machine) {
+        const sizeRes = await exec(
+          "sh",
+          ["-c", `wc -c < ${shellQuote(tab.target)}`],
+          { on: tab.machine, timeout: 10000 },
         );
+        expectedSize = Number.parseInt(String(sizeRes.stdout ?? "").trim(), 10);
+        if (sizeRes.code !== 0 || !Number.isFinite(expectedSize)) {
+          throw new Error("Could not read remote file.");
+        }
+        if (!isWithinRemoteBinaryLimit(expectedSize)) {
+          throw new Error(
+            `Remote file too large (${formatBytes(expectedSize)}, limit ${formatBytes(REMOTE_BINARY_LIMIT_BYTES)}).`,
+          );
+        }
+        const b64Res = await exec("sh", ["-c", `base64 < ${shellQuote(tab.target)}`], {
+          on: tab.machine,
+          timeout: 30000,
+        });
+        if (b64Res.code !== 0) {
+          throw new Error("Could not transfer remote file.");
+        }
+        // exec kennt kein stdin, daher die Base64-Daten über eine Zwischendatei dekodieren.
+        await fs.writeFile(encoded, b64Res.stdout);
+        const writeRes = await exec(
+          "sh",
+          ["-c", `base64 -d < ${shellQuote(encoded)} > ${shellQuote(stage)}`],
+          { timeout: 20000 },
+        );
+        if (writeRes.code !== 0) {
+          throw new Error("Could not write local cache.");
+        }
+      } else {
+        const cpRes = await exec("cp", ["--", tab.target, stage], { timeout: 15000 });
+        if (cpRes.code !== 0) throw new Error("Could not copy file into the viewer cache.");
       }
-      const b64Res = await exec("base64", [tab.target], {
-        on: tab.machine,
-        timeout: 30000,
-      });
-      if (b64Res.code !== 0) {
-        throw new Error("Could not transfer remote file.");
-      }
-      const writeRes = await exec(
-        "sh",
-        ["-c", `base64 -d > ${shellQuote(absPath)}`],
-        { timeout: 20000 },
-      );
-      if (writeRes.code !== 0) {
-        throw new Error("Could not write local cache.");
-      }
-      await this.recordCacheEntry(relPath, relPath, byteSize);
-      return relPath;
-    }
 
-    const cpRes = await exec("cp", ["--", tab.target, absPath], { timeout: 15000 });
-    if (cpRes.code !== 0) throw new Error("Could not copy file into the viewer cache.");
-    const sizeRes = await exec("sh", ["-c", `wc -c < ${shellQuote(absPath)}`], { timeout: 5000 });
-    const byteSize = Number.parseInt(String(sizeRes.stdout ?? "").trim(), 10) || 0;
-    await this.recordCacheEntry(relPath, relPath, byteSize);
-    return relPath;
+      const sumRes = await exec("cksum", [stage], { timeout: 10000 });
+      const sum = sumRes.code === 0 ? parseCksum(sumRes.stdout) : null;
+      if (!sum) throw new Error("Could not write local cache.");
+      if (expectedSize !== null && sum.size !== expectedSize) {
+        throw new Error("Remote file transfer was incomplete.");
+      }
+
+      const fileName = buildCacheFileName({ ...source, version: sum.version });
+      const relPath = buildRelativeCachePath(fileName);
+      const mvRes = await exec("mv", ["-f", stage, `${cacheDir}/${fileName}`], { timeout: 5000 });
+      if (mvRes.code !== 0) throw new Error("Could not write local cache.");
+      await this.recordCacheEntry(key, relPath, sum.size);
+      return relPath;
+    } finally {
+      for (const tmp of [stage, encoded]) {
+        try {
+          await fs.unlink(tmp);
+        } catch {}
+      }
+    }
   }
 
   async loadBrowserTab(tab, cx) {
@@ -597,6 +624,7 @@ export default class HwViewer extends View {
       machine: tab.machine,
       path: tab.target,
       suffix: `-p${page}`,
+      version: localRel,
     });
     const outPrefix = `${cacheDir}/${prefixName}`;
     const renderRes = await exec(
@@ -1595,7 +1623,7 @@ export default class HwViewer extends View {
               div()
                 .map(text("meta"))
                 .text_color(t.muted)
-                .child("Open a URL directly, pick a file or click a link in the terminal."),
+                .child("Open a URL directly, pick a file or Ctrl+click a link in the terminal."),
             )
             .child(
               h_flex()

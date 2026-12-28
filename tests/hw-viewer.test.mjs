@@ -1,4 +1,8 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { describe, it } from "node:test";
 import {
   CACHE_LIMIT_BYTES,
@@ -7,6 +11,7 @@ import {
   buildRelativeCachePath,
   formatBytes,
   isWithinRemoteBinaryLimit,
+  parseCksum,
   planLruEviction,
   touchCacheEntry,
 } from "../mods/hw-viewer/cache.js";
@@ -15,14 +20,18 @@ import {
   LINK_MODE_LABELS,
   MAX_TABS,
   VIEWER_LINK_MODE_KEY,
+  buildRemoteFileProbe,
   closeViewerTab,
   createInitialViewerState,
   cycleLinkMode,
+  isUnresolvedRemoteFile,
   openViewerTab,
   parseLinkClickToRequest,
   parseLinkMode,
   promoteViewerTab,
+  remoteFileCandidates,
   resolveLinkAction,
+  resolveRemoteFileClick,
   stepPdfPage,
   tabKey,
 } from "../mods/hw-viewer/model.js";
@@ -163,7 +172,80 @@ describe("hw-viewer tab state machine", () => {
   });
 });
 
+describe("hw-viewer remote file links", () => {
+  const remote = (raw, extra = {}, cwd = "/repo/app") => ({
+    link: { kind: "file", raw, path: null, ...extra },
+    source: { machine: "remote-a", cwd },
+  });
+  const paths = (click) => remoteFileCandidates(click).map((c) => c.path);
+
+  it("only resolves unresolved file links from remote terminals", () => {
+    assert.equal(isUnresolvedRemoteFile(remote("/a.png")), true);
+    assert.equal(isUnresolvedRemoteFile(remote("/a.png", { path: "/a.png" })), false);
+    assert.equal(
+      isUnresolvedRemoteFile({ link: { kind: "file", raw: "/a.png", path: null }, source: { machine: null } }),
+      false,
+    );
+  });
+
+  it("builds candidate paths from file URIs and plain paths", () => {
+    assert.deepEqual(paths(remote("file:///tmp/my%20shot.png")), ["/tmp/my shot.png"]);
+    assert.deepEqual(paths(remote("file://host/tmp/a.png")), ["/tmp/a.png"]);
+    assert.deepEqual(remoteFileCandidates(remote("file:///tmp/a.md#L7")), [{ path: "/tmp/a.md", line: 7 }]);
+    assert.deepEqual(paths(remote("./docs/../a.md")), ["/repo/app/a.md"]);
+    assert.deepEqual(paths(remote("../a.md")), ["/repo/a.md"]);
+    assert.deepEqual(paths(remote("~/pics/a.png")), ["~/pics/a.png"]);
+    assert.deepEqual(paths(remote("./a.md", {}, null)), []);
+  });
+
+  it("offers the path without its line suffix", () => {
+    for (const suffix of [":3", ":3:9", ":3-8", "#L3", "#L3-L8", "#L3-8"]) {
+      assert.deepEqual(remoteFileCandidates(remote(`/r/a.md${suffix}`, { line: 3 })), [
+        { path: `/r/a.md${suffix}`, line: null },
+        { path: "/r/a.md", line: 3 },
+      ]);
+    }
+  });
+
+  it("picks the first existing file through the probe script", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hw-viewer-"));
+    try {
+      fs.writeFileSync(path.join(dir, "notes.md"), "x");
+      const probe = (click) => {
+        const candidates = remoteFileCandidates(click);
+        const { command, args } = buildRemoteFileProbe(candidates);
+        const res = spawnSync(command, args, { encoding: "utf8", env: { ...process.env, HOME: dir } });
+        return res.status === 0 ? resolveRemoteFileClick(click, candidates, res.stdout) : null;
+      };
+
+      const resolved = probe(remote("./notes.md:3", { line: 3 }, dir));
+      assert.deepEqual(parseLinkClickToRequest(resolved), {
+        kind: "markdown",
+        target: `${dir}/notes.md`,
+        machine: "remote-a",
+        keep: false,
+        line: 3,
+      });
+      assert.equal(probe(remote("~/notes.md")).link.path, `${dir}/notes.md`);
+      assert.equal(probe(remote("./missing.md", {}, dir)), null);
+      assert.equal(probe(remote(dir)), null);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("hw-viewer cache and LRU eviction", () => {
+  it("gives changed content a new cache name and keeps the extension", () => {
+    const a = parseCksum("1234 2048 /tmp/x\n");
+    assert.deepEqual(a, { version: "1234-2048", size: 2048 });
+    assert.equal(parseCksum(""), null);
+    const one = buildCacheFileName({ machine: "m", path: "/a.png", version: a.version });
+    const two = buildCacheFileName({ machine: "m", path: "/a.png", version: "99-2048" });
+    assert.match(one, /^[0-9a-f]{16}\.png$/);
+    assert.notEqual(one, two);
+  });
+
   it("builds appHome-relative paths, checks 5 MiB remote cap, and evicts oldest entries above 100 MiB", () => {
     const name = buildCacheFileName({ machine: "remote-b", path: "/repo/shot.png" });
     assert.match(name, /^[0-9a-f]{16}\.png$/);

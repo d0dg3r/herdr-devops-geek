@@ -25,9 +25,12 @@ function safeExt(filePath) {
   return ext ? `.${ext.slice(0, 8)}` : "";
 }
 
-export function buildCacheFileName({ machine = null, path, suffix = "" } = {}) {
+// `version` (Inhaltsprüfsumme) gibt geändertem Inhalt einen neuen Namen,
+// damit GPUI kein veraltetes Bild aus seinem Cache zeigt.
+export function buildCacheFileName({ machine = null, path, suffix = "", version = "" } = {}) {
   const mKey = typeof machine === "string" && machine.length > 0 ? machine : "local";
-  const digest = hashHex(`${mKey}::${path}::${suffix}`);
+  const input = `${mKey}::${path}::${suffix}`;
+  const digest = hashHex(version ? `${input}::${version}` : input);
   const ext = suffix ? "" : safeExt(path);
   return `${digest}${suffix}${ext}`;
 }
@@ -37,6 +40,13 @@ export function buildCacheFileName({ machine = null, path, suffix = "" } = {}) {
  */
 export function buildRelativeCachePath(fileName) {
   return `${CACHE_SUBDIR}/${fileName}`;
+}
+
+/** Liest die Ausgabe von `cksum`: `<crc> <bytes> <datei>`. */
+export function parseCksum(stdout) {
+  const match = /^(\d+)\s+(\d+)/.exec(String(stdout ?? "").trim());
+  if (!match) return null;
+  return { version: `${match[1]}-${match[2]}`, size: Number(match[2]) };
 }
 
 export function isWithinRemoteBinaryLimit(byteSize) {

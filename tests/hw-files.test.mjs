@@ -67,4 +67,10 @@ describe("hw-files classification and listing", () => {
       nonce: 42,
     });
   });
+
+  it("collapses the double slash from listing the root directory", () => {
+    const { entries } = parseListDirOutput("dir\ttmp\t//tmp\n");
+    assert.equal(entries[0].path, "/tmp");
+    assert.equal(openInViewerPayload({ path: "//tmp/a.png" }).target, "/tmp/a.png");
+  });
 });

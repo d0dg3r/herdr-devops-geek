@@ -15,8 +15,10 @@ const BINARY_EXTS = new Set([
 
 function normalizePath(input) {
   if (typeof input !== "string") return "";
-  const clean = input.trim().replace(/\/+$/, "");
-  return clean || (input.trim().startsWith("/") ? "/" : "");
+  // Beim Auflisten von "/" entsteht "//name".
+  const trimmed = input.trim().replace(/\/{2,}/g, "/");
+  const clean = trimmed.replace(/\/+$/, "");
+  return clean || (trimmed.startsWith("/") ? "/" : "");
 }
 
 function shellQuote(value) {
