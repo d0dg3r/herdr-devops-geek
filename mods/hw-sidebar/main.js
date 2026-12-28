@@ -99,6 +99,7 @@ import {
   AKTIV_SORT_LABELS,
   DEFAULT_SIDEBAR_WIDTH,
   SIDEBAR_ID,
+  agentOwnTitle,
   agentTitle,
   assignSpaceColors,
   attentionCounts,
@@ -121,7 +122,6 @@ import {
   middleTruncate,
   moveAktivSpace,
   nameCharBudget,
-  namedTabLabel,
   normalizeMachine,
   parseAktivOrder,
   planRememberWidth,
@@ -153,6 +153,7 @@ import {
   parseMachineTelemetryOutput,
   telemetryTone,
 } from "./telemetry.js";
+import { LookupQueue } from "./lookups.js";
 import { DOT, FONT, HIT, ICON, RADIUS, ROW, SPACE, text } from "./style.js";
 
 const RAIL_CELL = ROW.lg;
@@ -344,9 +345,8 @@ export default class HwSidebar extends View {
     if (!this.discoveryCache || typeof this.discoveryCache !== "object") this.discoveryCache = {};
     this.remoteCache = readJsonStorage(MANUAL_REMOTE_CACHE_KEY, {});
     if (!this.remoteCache || typeof this.remoteCache !== "object") this.remoteCache = {};
-    this.pendingRemoteLookups = new Set();
+    this.lookups = new LookupQueue();
     this.forkCache = {};
-    this.pendingForkLookups = new Set();
     this.scanningRoots = new Set();
     this.attemptedRoots = new Set();
     this.machineTelemetry = {};
@@ -1246,8 +1246,8 @@ export default class HwSidebar extends View {
     const { agent, helpers, folded, forced } = entry;
     const pic = appIcon(agent.program, ICON.md, t);
     const title = nestedUnderSpace ? agentTitle(agent) : agent.space_name || agentTitle(agent);
-    const tabLabel = namedTabLabel(agent);
-    const detail = nestedUnderSpace ? null : tabLabel && tabLabel !== title ? tabLabel : null;
+    const ownTitle = agentOwnTitle(agent);
+    const detail = !nestedUnderSpace && ownTitle !== title ? ownTitle : null;
     const duration = entry.ageAt ? formatAge(now - entry.ageAt) : "";
     const hasHelpers = helpers.length > 0;
     const helperUrgency = helpers.reduce(
@@ -1270,7 +1270,7 @@ export default class HwSidebar extends View {
       .when(agent.focused, (el) => el.bg(t.selected))
       .hover((s) => s.bg(t.hover))
       .cursor_pointer()
-      .tooltip([agent.space_name, agent.tab_name, agent.program?.name, machineLabel].filter(Boolean).join(" · "))
+      .tooltip([agent.space_name, ownTitle ?? agent.tab_name, agent.program?.name, machineLabel].filter(Boolean).join(" · "))
       .on_click(() => {
         if (!checking()) run("agent.focus", { terminal: agent.address });
       })
@@ -2267,21 +2267,21 @@ export default class HwSidebar extends View {
     const key = forkCacheKey(target, cwd);
     const hit = this.forkCache[key];
     const fresh = hit && Date.now() - hit.at < FORK_TTL_MS;
-    if (!fresh && cx && !checking() && this.alive && !this.pendingForkLookups.has(key)) {
-      this.pendingForkLookups.add(key);
+    if (!fresh && cx && !checking() && this.alive && !this.lookups.has(`fork:${key}`)) {
       const { command, args } = buildForkLookupCommand(cwd);
-      cx.spawn(async (innerCx) => {
-        let parent = hit?.parent ?? null;
+      this.lookups.add(cx, target, `fork:${key}`, async (innerCx) => {
+        if (!this.alive) return;
+        const known = hit?.parent ?? null;
+        let parent = known;
         try {
           const res = await exec(command, args, { on: target ?? undefined, timeout: 8000 });
           parent = res.code === 0 ? parseForkParent(res.stdout) : null;
         } catch {
           // Maschine nicht erreichbar: letzten Stand behalten, nach Ablauf erneut versuchen.
         }
-        this.pendingForkLookups.delete(key);
         if (!this.alive) return;
         this.forkCache[key] = { at: Date.now(), parent };
-        innerCx.notify();
+        if (parent !== known) innerCx.notify();
       });
     }
     return hit?.parent ?? null;
@@ -3090,10 +3090,10 @@ export default class HwSidebar extends View {
       if (/^\/(?:home|Users)\/[^/]+$/.test(cleanFolder)) continue;
       const machine = normalizeMachine(space.machine);
       const key = `${machine ?? "local"}::${cleanFolder}`;
-      if (Object.hasOwn(this.remoteCache, key) || this.pendingRemoteLookups.has(key)) continue;
-      this.pendingRemoteLookups.add(key);
+      if (Object.hasOwn(this.remoteCache, key) || this.lookups.has(`remote:${key}`)) continue;
       const { command, args } = buildManualRemoteLookupCommand(cleanFolder);
-      cx.spawn(async (innerCx) => {
+      this.lookups.add(cx, machine, `remote:${key}`, async (innerCx) => {
+        if (!this.alive) return;
         try {
           const res = await exec(command, args, { on: machine ?? undefined, timeout: 8000 });
           if (!this.alive || checking()) return;
@@ -3105,8 +3105,6 @@ export default class HwSidebar extends View {
           innerCx.notify();
         } catch {
           // Leave uncached for later retry when machine reconnects.
-        } finally {
-          this.pendingRemoteLookups.delete(key);
         }
       });
     }
@@ -3719,7 +3717,7 @@ export default class HwSidebar extends View {
               .when(a.focused, (el) => el.bg(t.selected))
               .hover((s) => s.bg(t.hover))
               .cursor_pointer()
-              .tooltip(`${a.space_name} · ${a.tab_name}`)
+              .tooltip(`${a.space_name} · ${agentTitle(a)}`)
               .on_click(() => {
                 if (!checking()) run("agent.focus", { terminal: a.address });
               })

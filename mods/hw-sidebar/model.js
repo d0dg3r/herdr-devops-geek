@@ -918,18 +918,42 @@ export function namedTabLabel(agent) {
   return name;
 }
 
+// What agents put before their title: status glyphs, spinners and Codex's "[ ! ]" mark.
+// Same pattern as Herdr's own agents list, so brackets, quotes and emoji titles stay.
+const TITLE_MARK =
+  /^(?:\[ [!.] \] |[✋⏳]\uFE0F?(?=\s)|(?!(?:\p{Emoji}\uFE0F|[#*]\u20E3))[^\p{L}\p{N}\p{Ps}\p{Pi}\p{Emoji_Presentation}])+/u;
+
 /**
- * Title for an agent row: a given pane or tab name, else the agent program ("Grok"), never a bare tab number.
+ * The title the agent set for its terminal, as the tab strip shows it; null when it says no more
+ * than the icon does (program name, address, a path or user@host).
+ */
+export function liveAgentTitle(agent) {
+  const raw = typeof agent?.title === "string" ? agent.title.trim() : "";
+  let live = raw.replace(TITLE_MARK, "").trim();
+  // Grok ends its titles with its own name ("Fix login - grok"); the row's icon already says so.
+  const suffix = ` - ${agent?.program?.key ?? ""}`;
+  if (suffix.length > 3 && live.toLowerCase().endsWith(suffix)) live = live.slice(0, -suffix.length).trim();
+  if (!live || live === agent.address || live.includes("@")) return null;
+  if (/^(?:[~/]|[A-Za-z]:\\)/.test(raw.replace(/^[^\p{L}\p{N}~/]+/u, ""))) return null;
+  const lower = live.toLowerCase();
+  if (lower === agent.program?.name?.toLowerCase() || lower === agent.program?.key?.toLowerCase()) return null;
+  return live;
+}
+
+/**
+ * What tells this agent apart: a given pane or tab name, else its live title; null when there is none.
+ * A tab Herdr named after the program counts as unnamed.
+ */
+export function agentOwnTitle(agent) {
+  const tabName = namedTabLabel(agent);
+  return agent?.pane_name || (tabName !== agent?.program?.name && tabName) || liveAgentTitle(agent) || null;
+}
+
+/**
+ * Title for an agent row: its own title, else the agent program ("Grok"), never a bare tab number.
  */
 export function agentTitle(agent) {
-  return (
-    agent?.pane_name ||
-    namedTabLabel(agent) ||
-    agent?.program?.name ||
-    agent?.title ||
-    agent?.address ||
-    ""
-  );
+  return agentOwnTitle(agent) || agent?.program?.name || agent?.title || agent?.address || "";
 }
 
 /**

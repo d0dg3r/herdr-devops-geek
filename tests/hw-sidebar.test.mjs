@@ -26,6 +26,7 @@ import {
   filterCoreMachines,
   findAgentlessSpaces,
   findNode,
+  agentOwnTitle,
   agentTitle,
   formatAge,
   middleTruncate,
@@ -932,7 +933,21 @@ describe("hw-sidebar agent titles", () => {
   });
 
   it("shows the agent program instead of a bare tab number", () => {
-    assert.equal(agentTitle({ tab_name: "1", tab_index: 1, program: grok, title: "zsh" }), "Grok");
+    assert.equal(agentTitle({ tab_name: "1", tab_index: 1, program: grok, title: "grok" }), "Grok");
+    assert.equal(agentOwnTitle({ tab_name: "1", tab_index: 1, program: grok, title: "grok" }), null);
+  });
+
+  it("shows the live title of an unnamed tab instead of the program", () => {
+    const claude = { key: "claude", name: "Claude Code" };
+    const unnamed = { tab_name: "3", tab_index: 3, program: claude, address: "t4k" };
+    assert.equal(agentTitle({ ...unnamed, title: "✳ Exceptions im Log" }), "Exceptions im Log");
+    assert.equal(agentTitle({ ...unnamed, title: "[web] login" }), "[web] login");
+    assert.equal(agentTitle({ ...unnamed, title: "Fix login - claude" }), "Fix login");
+    assert.equal(agentTitle({ ...unnamed, tab_name: "Claude Code", title: "Fix login" }), "Fix login");
+    assert.equal(agentTitle({ ...unnamed, tab_name: "TV App", title: "Fix login" }), "TV App");
+    for (const title of ["", "✳ Claude Code", "claude", "t4k", "~/dev/app", "/srv", "joe@base"]) {
+      assert.equal(agentTitle({ ...unnamed, title }), "Claude Code", title);
+    }
   });
 
   it("keeps given pane and tab names", () => {
