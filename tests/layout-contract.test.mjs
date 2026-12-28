@@ -118,28 +118,29 @@ describe("devops-geek layout contract", () => {
     assert.equal(main.content?.pane?.header?.height, 32);
     assert.equal(main.content?.pane?.header?.program_background, true);
 
-    const tabs = byId.get("tabs");
-    assert.equal(tabs?.content?.mod, "sheet-tabs");
+    // Ein einziger Panel Switcher, rechts neben den Tabs (ADR-0005).
+    const topbar = byId.get("topbar");
+    assert.equal(topbar?.type, "row");
+    assert.deepEqual(topbar?.size, { px: 46 });
+    assert.deepEqual(topbar.children.map((child) => child.id), ["tabs", "panel-bar"]);
+    assert.equal(byId.get("tabs")?.content?.mod, "sheet-tabs");
+    assert.equal(byId.get("panel-bar")?.content?.mod, "hw-panel-bar");
+    assert.equal(nodes.filter((n) => n.content?.mod === "hw-panel-bar").length, 1);
+    for (const child of topbar.children) assert.equal(child.window_drag, true);
 
     const panel = byId.get("panel");
-    const panelChildIds = panel.children.map((child) => child.id);
-    assert.deepEqual(panelChildIds, ["panel-bar", "panel-body"]);
-
-    const panelBar = byId.get("panel-bar");
-    assert.equal(panelBar?.type, "block");
-    assert.deepEqual(panelBar?.size, { px: 40 });
-    assert.equal(panelBar?.content?.mod, "hw-panel-bar");
+    assert.deepEqual(panel.children.map((child) => child.id), ["panel-body"]);
 
     const panelBody = byId.get("panel-body");
     assert.equal(panelBody.type, "stack");
-    assert.equal(panelBody.active, "files");
+    assert.equal(panelBody.active, "hw-files");
     assert.deepEqual(
       panelBody.children.map((child) => child.id),
-      ["files", "changes", "search", "viewer", "forge"],
+      ["hw-files", "hw-changes", "search", "viewer", "forge"],
     );
 
-    const files = byId.get("files");
-    const changes = byId.get("changes");
+    const files = byId.get("hw-files");
+    const changes = byId.get("hw-changes");
     const search = byId.get("search");
     const viewer = byId.get("viewer");
     const forge = byId.get("forge");

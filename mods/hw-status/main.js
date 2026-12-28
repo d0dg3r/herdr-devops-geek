@@ -4,7 +4,6 @@ import {
   agents,
   checking,
   focused,
-  layout,
   layoutOptions,
   nextCommand,
   panes,
@@ -18,18 +17,14 @@ import {
   MACHINE_COLORS_KEY,
   QUOTA_SUMMARY_KEY,
   SESSIONS_RESTORABLE_KEY,
-  STATUS_PANEL_ITEMS,
   aggregateAttention,
-  getActivePanel,
   isMachineColorsEnabled,
   normalizeRestorableCount,
   normalizeUnreadCount,
   pickNextAttentionAgent,
   resolveMachineColor,
-  resolvePanelItems,
   resolveQuotaChip,
   resolveStatusContext,
-  statusPanelToggleCommands,
 } from "./model.js";
 import { DOT, FONT, ICON, RADIUS, ROW, SPACE, text } from "./style.js";
 
@@ -37,12 +32,6 @@ const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 
 function alphaHex(color, alpha = "26") {
   return typeof color === "string" && HEX_COLOR.test(color) ? `${color}${alpha}` : color;
-}
-
-function runAll(commands) {
-  for (const cmd of commands) {
-    run(cmd.name, cmd.args);
-  }
 }
 
 function currentAgentAddress(agentList, focusState) {
@@ -109,7 +98,6 @@ export default class StatusBar extends View {
 
   render() {
     const t = theme();
-    const tree = layout();
     const opts = layoutOptions();
     const focusState = focused();
     const ctx = resolveStatusContext({
@@ -126,49 +114,17 @@ export default class StatusBar extends View {
     const forgeUnread = normalizeUnreadCount(shared(FORGE_UNREAD_KEY));
     const restorableCount = normalizeRestorableCount(shared(SESSIONS_RESTORABLE_KEY));
     const quotaChip = resolveQuotaChip(shared(QUOTA_SUMMARY_KEY), opts);
-    const activePanel = getActivePanel(tree);
-    const panelItems = resolvePanelItems(tree, STATUS_PANEL_ITEMS).filter(
-      (item) => item.available,
-    );
     const stop = (_e, evCx) => evCx.stop_propagation();
 
     const machineIcon = ctx.isRemote
       ? "mods/workspace-chrome/server.svg"
       : "mods/workspace-chrome/monitor.svg";
 
-    const panelToggle = (item) => {
-      const on = activePanel === item.id;
-      const tip = item.hub ? `Toggle ${item.label} (Hub View)` : `Toggle ${item.label}`;
-      return h_flex()
-        .id(`status-panel-${item.id}`)
-        .h(ROW.sm)
-        .px(SPACE.sm)
-        .gap(SPACE.xs)
-        .flex_none()
-        .items_center()
-        .rounded(RADIUS.md)
-        .cursor_pointer()
-        .map(text("meta"))
-        .accessibility_label(tip)
-        .tooltip(tip)
-        .text_color(on ? t.foreground : t.muted)
-        .when(on, (el) => el.bg(t.selected).font_medium())
-        .when(!on, (el) => el.hover((s) => s.bg(t.hover).text_color(t.foreground)))
-        .on_mouse_down("left", stop)
-        .on_click(() => runAll(statusPanelToggleCommands(layout(), item.id)))
-        .child(div().child(item.label))
-        .when(item.hub, (el) =>
-          el.child(div().size(DOT.sm).rounded_full().flex_none().bg(on ? t.accent : t.dim)),
-        );
-    };
-
     const attentionTip =
       attention.total > 0
         ? "Focus next waiting agent (blocked before done)"
         : "No agents waiting for attention";
     const hasAttention = attention.total + attention.working > 0;
-    // An open panel brings its own switcher bar; repeating it here duplicates the control.
-    const showPanelToggles = activePanel === null && panelItems.length > 0;
 
     return h_flex()
       .id("hw-status")
@@ -332,17 +288,6 @@ export default class StatusBar extends View {
                 this.renderBadge("status-working", attention.working, t.working, "working"),
               ),
             ),
-        ),
-      )
-      // Right: panel toggles, only while the side panel is closed
-      .when(showPanelToggles, (el) =>
-        el.child(div().w(1).h(ICON.sm).flex_none().bg(t.border)).child(
-          h_flex()
-            .id("status-panels")
-            .gap(SPACE.xxs)
-            .flex_none()
-            .items_center()
-            .children(panelItems.map(panelToggle)),
         ),
       );
   }

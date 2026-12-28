@@ -23,11 +23,11 @@ Die eingeklappte, schmale Leisten-Ansicht der linken Sidebar mit kompakten Space
 _Avoid_: Versteckte Sidebar, Mini-Sidebar
 
 **Panel Switcher**:
-Die kompakte horizontale Kopfzeile oben im Side Panel zum Wechseln zwischen den verfügbaren Werkzeugen und zum Schließen des Panels.
+Die feste Icon-Gruppe rechts in der Tab-Zeile zum Öffnen, Wechseln und Schließen der Side-Panel-Werkzeuge; das einzige Menü dafür.
 _Avoid_: Activity Bar, Panel-Tabs, Werkzeugleiste
 
 **Status Bar**:
-Die schmale, optional ausblendbare Informations- und Schnellzugriffsleiste am unteren Fensterrand für Agent-Attention-Counts, aktiven Kontext und Panel-Toggles.
+Die schmale, optional ausblendbare Informations- und Schnellzugriffsleiste am unteren Fensterrand für Agent-Attention-Counts und aktiven Kontext.
 _Avoid_: Footer, Info-Leiste, Command-Bar
 
 **Prompt Queue**:

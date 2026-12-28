@@ -375,15 +375,33 @@
       "resizable": false,
       "children": [
         {
-          "id": "tabs",
-          "type": "block",
+          "id": "topbar",
+          "type": "row",
           "size": {
             "px": 46
           },
-          "window_drag": true,
-          "content": {
-            "mod": "sheet-tabs"
-          }
+          "resizable": false,
+          "children": [
+            {
+              "id": "tabs",
+              "type": "block",
+              "window_drag": true,
+              "content": {
+                "mod": "sheet-tabs"
+              }
+            },
+            {
+              "id": "panel-bar",
+              "type": "block",
+              "size": {
+                "px": 212
+              },
+              "window_drag": true,
+              "content": {
+                "mod": "hw-panel-bar"
+              }
+            }
+          ]
         },
         {
           "id": "work-body",
@@ -462,29 +480,19 @@
                   ],
                   "children": [
                     {
-                      "id": "panel-bar",
-                      "type": "block",
-                      "size": {
-                        "px": 40
-                      },
-                      "content": {
-                        "mod": "hw-panel-bar"
-                      }
-                    },
-                    {
                       "id": "panel-body",
                       "type": "stack",
-                      "active": "files",
+                      "active": "hw-files",
                       "children": [
                         {
-                          "id": "files",
+                          "id": "hw-files",
                           "type": "block",
                           "content": {
                             "mod": "hw-files"
                           }
                         },
                         {
-                          "id": "changes",
+                          "id": "hw-changes",
                           "type": "block",
                           "content": {
                             "mod": "changes",

@@ -38,6 +38,7 @@
   - Indexes active agent sessions and offers clean recovery after restarts (`Alt+Shift+R`).
 - **Status Bar & Panel Switcher (`hw-status`, `hw-panel-bar`)**
   - Shows active machine/branch, quota chip, unread Forge count, and attention cycling (`Ctrl+Shift+J`), plus a dedicated quit button (`⏻`) in the sidebar footer.
+  - One panel switcher at the right end of the tab row opens, switches, and closes the side panel tools; its icons stay in place whether the panel is open or not.
 
 ## Quickstart
 
@@ -100,7 +101,7 @@ Defined in [`keys/devops-geek.json`](keys/devops-geek.json) under `layout:devops
 | `Alt+Shift+R` | Open Session Resume overlay (`hw-sessions`) |
 | `Ctrl+Shift+J` | Cycle to next agent needing attention |
 | `Alt+Shift+Q` | Write a prompt for the prompt queue (`hw-queue` dialog) |
-| `Ctrl+Shift+F1` .. `F5` | Switch right panel (`files`, `changes`, `search`, `viewer`, `forge`) |
+| `Ctrl+Shift+F1` .. `F5` | Toggle right panel tool (`files`, `changes`, `search`, `viewer`, `forge`) |
 
 ## Architecture
 
@@ -121,7 +122,7 @@ herdr-devops-geek/
 │   ├── hw-search/         # ripgrep / git grep panel
 │   ├── hw-quota/          # Quota & budget tracker overlay
 │   ├── hw-sessions/       # Session recovery index & overlay
-│   ├── hw-panel-bar/      # Right-panel tab switcher
+│   ├── hw-panel-bar/      # Side panel switcher in the tab row
 │   ├── hw-queue/          # Local floating prompt queue drawer with hc auto-dispatch
 │   └── hw-status/         # Bottom status bar & attention cycler
 ├── scripts/

@@ -2,14 +2,22 @@
 
 export const PANEL_NODE_ID = "panel";
 export const PANEL_STACK_ID = "panel-body";
-export const BASE_PANEL_IDS = ["files", "changes"];
 
 /**
- * Active Side Panel entries rendered by the Panel Switcher.
+ * Panel-Namen, für die Shipped `sheet-tabs` eigene Knöpfe zeichnet, sobald sie in
+ * `workspace.panels` stehen. Unsere Knoten heißen deshalb `hw-files`/`hw-changes`:
+ * so bleibt der Panel Switcher das einzige Menü, und `sheet-tabs` merkt sich das
+ * offene Panel pro Space trotzdem (ADR-0005).
+ */
+export const STOCK_PANEL_IDS = ["files", "changes"];
+
+/**
+ * Side-Panel-Werkzeuge des Panel Switchers. `id` ist die Node-ID im Stack, `name`
+ * (falls abweichend) der stabile Name in `toggle:<name>`-Tastenbefehlen.
  */
 export const PANEL_ITEMS = [
-  { id: "files", label: "Files", icon: "mods/files/file.svg" },
-  { id: "changes", label: "Changes", icon: "mods/changes/changes.svg" },
+  { id: "hw-files", name: "files", label: "Files", icon: "mods/files/file.svg" },
+  { id: "hw-changes", name: "changes", label: "Changes", icon: "mods/changes/changes.svg" },
   { id: "search", label: "Search", icon: "mods/workspace-chrome/search.svg" },
   { id: "viewer", label: "Viewer", icon: "mods/workspace-chrome/files.svg" },
   { id: "forge", label: "Forge", icon: "mods/workspace-chrome/git-compare.svg" },
@@ -31,23 +39,15 @@ function uniqueStrings(list) {
 }
 
 /**
- * Merges `wantIds` into `shared("workspace.panels")` without dropping foreign entries
- * or introducing duplicates. Tracks only the IDs newly added by this caller.
+ * Trägt `wantIds` in `shared("workspace.panels")` ein und nimmt die Shipped-Namen heraus,
+ * damit `sheet-tabs` keine zweiten Knöpfe zeichnet. Fremde Einträge bleiben erhalten;
+ * `added` nennt nur die neu eingetragenen IDs.
  */
 export function mergeWorkspacePanels(current, wantIds = PANEL_IDS) {
   const isArray = Array.isArray(current);
-  const base = isArray ? uniqueStrings(current) : [...BASE_PANEL_IDS];
-  const baseSet = new Set(base);
-  const added = [];
-  const next = [...base];
-
-  for (const id of uniqueStrings(wantIds)) {
-    if (!baseSet.has(id)) {
-      baseSet.add(id);
-      added.push(id);
-      next.push(id);
-    }
-  }
+  const next = isArray ? uniqueStrings(current).filter((id) => !STOCK_PANEL_IDS.includes(id)) : [];
+  const added = uniqueStrings(wantIds).filter((id) => !next.includes(id));
+  next.push(...added);
 
   const changed =
     !isArray ||
@@ -58,16 +58,17 @@ export function mergeWorkspacePanels(current, wantIds = PANEL_IDS) {
 }
 
 /**
- * Removes only the panel IDs that were previously added by this instance,
- * preserving all foreign and pre-existing entries in order.
+ * Gibt `workspace.panels` für andere Layouts frei: entfernt die von dieser Instanz
+ * eingetragenen IDs samt `hw-*`-Knoten und stellt die Shipped-Namen wieder her, sonst
+ * fehlten in `main` die Knöpfe Files und Changes.
  */
 export function cleanupWorkspacePanels(current, addedIds = []) {
   if (!Array.isArray(current)) return { next: null, changed: false };
-  const remove = new Set(addedIds);
-  if (remove.size === 0) return { next: [...current], changed: false };
-
-  const next = current.filter((id) => !remove.has(id));
-  return { next, changed: next.length !== current.length };
+  const remove = new Set([...addedIds, ...PANEL_IDS.filter((id) => id.startsWith("hw-"))]);
+  const kept = current.filter((id) => !remove.has(id));
+  const next = [...STOCK_PANEL_IDS.filter((id) => !kept.includes(id)), ...kept];
+  const changed = next.length !== current.length || next.some((id, index) => id !== current[index]);
+  return { next, changed };
 }
 
 /**
@@ -131,17 +132,10 @@ export function panelToggleCommands(id, activePanel) {
 }
 
 /**
- * Parses a `toggle:<panelId>` mod command and returns the matching panel ID, or null.
+ * Parses a `toggle:<name>` mod command and returns the matching panel node ID, or null.
  */
 export function parseTogglePanelCommand(cmd) {
   if (typeof cmd !== "string" || !cmd.startsWith("toggle:")) return null;
-  const panelId = cmd.slice("toggle:".length);
-  return PANEL_IDS.includes(panelId) ? panelId : null;
-}
-
-/**
- * Returns the Herdr command to hide the Side Panel.
- */
-export function panelCloseCommands() {
-  return [{ name: "layout.hide", args: { id: PANEL_NODE_ID } }];
+  const name = cmd.slice("toggle:".length);
+  return PANEL_ITEMS.find((item) => (item.name ?? item.id) === name)?.id ?? null;
 }

@@ -16,4 +16,4 @@ In v2 wird Shipped `files` im bestehenden `panel-body`-Slot `id: "files"` durch 
 
 - `ADR-0001` wird gezielt geöffnet: `hw-files` ersetzt Shipped `files`, und `hw-viewer` bringt einen optionalen lokalen Chromium-Sidecar-Lifecycle (gesteuert über `checking()` und sauberes Cleanup).
 - `layouts/herdr-window.json` registriert `link_handlers: ["hw-viewer"]` für Terminal-Klicks auf Dateipfade (`:line`) und URLs.
-- `ADR-0002` bleibt vollständig stabil, da die Node-IDs (`files`, `panel`, `panel-body`) und `workspace.panels` unverändert erhalten bleiben.
+- `ADR-0002` bleibt vollständig stabil, da die Node-IDs (`files`, `panel`, `panel-body`) und `workspace.panels` unverändert erhalten bleiben. (Seit ADR-0005 heißt der Knoten `files` `hw-files`.)

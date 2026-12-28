@@ -1,5 +1,5 @@
 import { View, div, svg } from "gpui-kit";
-import { h_flex, v_flex } from "gpui-base";
+import { h_flex } from "gpui-base";
 import { checking, layout, nextCommand, run, shared, setShared, theme } from "herdr";
 import {
   PANEL_IDS,
@@ -7,7 +7,6 @@ import {
   getActivePanel,
   hasPanelChild,
   mergeWorkspacePanels,
-  panelCloseCommands,
   panelToggleCommands,
   parseTogglePanelCommand,
   resolvePanelItems,
@@ -25,10 +24,18 @@ export default class PanelBar extends View {
     this.alive = true;
     this.addedPanels = [];
     if (checking()) return;
-    const merged = mergeWorkspacePanels(shared("workspace.panels"), PANEL_IDS);
-    this.addedPanels = merged.added;
-    if (merged.changed) setShared("workspace.panels", merged.next);
+    this.claimPanels();
     this.listenCommands(cx);
+  }
+
+  // Läuft bei jedem Render erneut: beim Hot-Reload kann die alte Instanz erst nach dem
+  // Start der neuen aufräumen und die Shipped-Namen wieder eintragen.
+  claimPanels() {
+    if (!this.alive || checking()) return;
+    const merged = mergeWorkspacePanels(shared("workspace.panels"), PANEL_IDS);
+    if (!merged.changed) return;
+    this.addedPanels = [...new Set([...this.addedPanels, ...merged.added])];
+    setShared("workspace.panels", merged.next);
   }
 
   close() {
@@ -60,6 +67,7 @@ export default class PanelBar extends View {
   }
 
   render() {
+    this.claimPanels();
     const t = theme();
     const tree = layout();
     const active = getActivePanel(tree);
@@ -68,28 +76,24 @@ export default class PanelBar extends View {
 
     const tab = (item) => {
       const on = active === item.id;
-      const tip = item.hub ? `${item.label} (Hub View)` : item.label;
-      return v_flex()
+      const tip = on ? `Close ${item.label}` : item.hub ? `${item.label} (Hub View)` : item.label;
+      return h_flex()
         .id(`panel-bar-${item.id}`)
         .relative()
-        .h(ROW.xl)
-        .px(SPACE.sm)
-        .gap(SPACE.xxs)
+        .size(ROW.md)
         .flex_none()
         .items_center()
         .justify_center()
         .rounded(RADIUS.md)
         .cursor_pointer()
-        .map(text("caption"))
         .accessibility_label(tip)
         .tooltip(tip)
         .text_color(on ? t.foreground : t.muted)
-        .when(on, (el) => el.bg(t.selected).font_medium())
+        .when(on, (el) => el.bg(t.selected))
         .when(!on, (el) => el.hover((s) => s.bg(t.hover).text_color(t.foreground)))
         .on_mouse_down("left", stop)
         .on_click(() => runAll(panelToggleCommands(item.id, active)))
-        .child(svg(item.icon).size(ICON.lg).flex_none())
-        .child(div().child(item.label))
+        .child(svg(item.icon).size(ICON.md).flex_none())
         .when(item.hub, (el) =>
           el.child(
             div()
@@ -100,43 +104,35 @@ export default class PanelBar extends View {
               .rounded_full()
               .bg(on ? t.accent : t.dim),
           ),
-        )
-        .when(on, (el) =>
-          el.child(
-            div().absolute().left(SPACE.sm).right(SPACE.sm).bottom(0).h(2).rounded_full().bg(t.accent),
-          ),
         );
     };
 
+    // Der Name steht links neben der Gruppe statt im Knopf: so behält jedes Icon seinen Platz.
+    const current = items.find((item) => item.id === active);
+
+    // Unten ausgerichtet wie die Tabs von `sheet-tabs` daneben, rechts bündig mit dem Sheet.
     return h_flex()
       .id("hw-panel-bar")
       .size_full()
-      .h(ROW.xl)
-      .px(SPACE.sm)
+      .pr(SPACE.md)
+      .pb(SPACE.xs)
       .gap(SPACE.xxs)
-      .items_center()
-      .bg(t.chrome)
-      .border_b_1()
-      .border_color(t.border)
-      .children(items.map(tab))
-      .child(div().flex_1().min_w(SPACE.xs))
-      .child(
-        div()
-          .id("panel-bar-close")
-          .size(ROW.sm)
-          .flex_none()
-          .flex()
-          .items_center()
-          .justify_center()
-          .rounded(RADIUS.md)
-          .cursor_pointer()
-          .text_color(t.muted)
-          .hover((s) => s.bg(t.hover).text_color(t.foreground))
-          .accessibility_label("Close side panel")
-          .tooltip("Close side panel")
-          .on_mouse_down("left", stop)
-          .on_click(() => runAll(panelCloseCommands()))
-          .child(svg("mods/pane/close.svg").size(ICON.md)),
-      );
+      .items_end()
+      .justify_end()
+      .when(Boolean(current), (el) =>
+        el.child(
+          h_flex()
+            .id("panel-bar-name")
+            .h(ROW.md)
+            .mr(SPACE.xs)
+            .min_w(0)
+            .items_center()
+            .map(text("meta"))
+            .font_medium()
+            .text_color(t.foreground)
+            .child(div().min_w(0).truncate().child(current.label)),
+        ),
+      )
+      .children(items.map(tab));
   }
 }

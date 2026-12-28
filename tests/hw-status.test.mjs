@@ -1,25 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
-  PANEL_ITEMS,
-  getActivePanel as panelBarGetActivePanel,
-  panelToggleCommands as panelBarToggleCommands,
-} from "../mods/hw-panel-bar/model.js";
-import {
-  STATUS_PANEL_ITEMS,
   aggregateAttention,
-  getActivePanel,
   pickNextAttentionAgent,
   resolveQuotaChip,
   resolveStatusContext,
-  statusPanelToggleCommands,
 } from "../mods/hw-status/model.js";
-
-describe("hw-status panel items", () => {
-  it("matches all seven side panel tools from hw-panel-bar", () => {
-    assert.deepEqual(STATUS_PANEL_ITEMS, PANEL_ITEMS);
-  });
-});
 
 describe("hw-status resolveStatusContext", () => {
   it("returns local machine, active space name, and focused pane branch", () => {
@@ -151,113 +137,6 @@ describe("hw-status pickNextAttentionAgent", () => {
     assert.equal(pickNextAttentionAgent(list, "t4"), "t1");
     assert.equal(pickNextAttentionAgent(list, "t1"), "t9");
     assert.equal(pickNextAttentionAgent(list, "t9"), "t3");
-  });
-});
-
-function makeLayout({ panelHidden = false, activePanel = "files", queueHidden } = {}) {
-  const queueNode = {
-    id: "queue",
-    content: { mod: "cockpit", props: { app: "queue" } },
-    edge: "right",
-    align: "center",
-    peek: 44,
-  };
-  if (queueHidden !== undefined) queueNode.hidden = queueHidden;
-
-  return {
-    id: "root",
-    type: "row",
-    floating: [queueNode],
-    children: [
-      {
-        id: "panel",
-        type: "column",
-        hidden: panelHidden,
-        children: [
-          {
-            id: "panel-body",
-            type: "stack",
-            active: activePanel,
-            children: [
-              { id: "files", type: "block" },
-              { id: "changes", type: "block" },
-              { id: "search", type: "block" },
-              { id: "viewer", type: "block" },
-              { id: "forge", type: "block" },
-              { id: "show", type: "block" },
-              { id: "review", type: "block" },
-            ],
-          },
-        ],
-      },
-    ],
-  };
-}
-
-describe("hw-status statusPanelToggleCommands", () => {
-  it("selects and shows the panel when switching from a closed or different panel", () => {
-    assert.deepEqual(
-      statusPanelToggleCommands(makeLayout({ panelHidden: true, activePanel: "search" }), "search"),
-      [
-        { name: "layout.select", args: { stack: "panel-body", child: "search" } },
-        { name: "layout.show", args: { id: "panel" } },
-      ],
-    );
-    assert.deepEqual(
-      statusPanelToggleCommands(makeLayout({ panelHidden: false, activePanel: "files" }), "review"),
-      [
-        { name: "layout.select", args: { stack: "panel-body", child: "review" } },
-        { name: "layout.show", args: { id: "panel" } },
-      ],
-    );
-  });
-
-  it("hides the panel when toggling the currently visible active panel", () => {
-    assert.deepEqual(
-      statusPanelToggleCommands(makeLayout({ panelHidden: false, activePanel: "show" }), "show"),
-      [{ name: "layout.hide", args: { id: "panel" } }],
-    );
-  });
-
-  it("matches hw-panel-bar getActivePanel and panelToggleCommands across shared fixtures", () => {
-    const floatingPanelTree = {
-      id: "root",
-      floating: [
-        {
-          id: "panel",
-          hidden: false,
-          children: [
-            {
-              id: "panel-body",
-              type: "stack",
-              active: "review",
-              children: PANEL_ITEMS.map((item) => ({ id: item.id, type: "block" })),
-            },
-          ],
-        },
-      ],
-      children: [],
-    };
-    const fixtures = [
-      makeLayout({ panelHidden: false, activePanel: "files" }),
-      makeLayout({ panelHidden: false, activePanel: "show" }),
-      makeLayout({ panelHidden: true, activePanel: "search" }),
-      floatingPanelTree,
-      { id: "root", children: [] },
-      null,
-    ];
-
-    for (const tree of fixtures) {
-      const statusActive = getActivePanel(tree);
-      const barActive = panelBarGetActivePanel(tree);
-      assert.equal(statusActive, barActive);
-      for (const item of PANEL_ITEMS) {
-        assert.deepEqual(
-          statusPanelToggleCommands(tree, item.id),
-          panelBarToggleCommands(item.id, barActive),
-        );
-      }
-    }
   });
 });
 

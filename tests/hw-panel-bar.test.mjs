@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   PANEL_ITEMS,
   PANEL_IDS,
+  STOCK_PANEL_IDS,
   mergeWorkspacePanels,
   cleanupWorkspacePanels,
   getActivePanel,
@@ -10,61 +11,72 @@ import {
   resolvePanelItems,
   panelToggleCommands,
   parseTogglePanelCommand,
-  panelCloseCommands,
 } from "../mods/hw-panel-bar/model.js";
+
+const OWN = ["hw-files", "hw-changes", "search", "viewer", "forge", "show", "review"];
 
 describe("hw-panel-bar workspace.panels registration", () => {
   it("defines active side panel entries including viewer, forge, and hub views", () => {
-    assert.deepEqual(PANEL_IDS, ["files", "changes", "search", "viewer", "forge", "show", "review"]);
+    assert.deepEqual(PANEL_IDS, OWN);
     assert.deepEqual(
-      PANEL_ITEMS.map((item) => ({ id: item.id, hub: Boolean(item.hub) })),
-      [
-        { id: "files", hub: false },
-        { id: "changes", hub: false },
-        { id: "search", hub: false },
-        { id: "viewer", hub: false },
-        { id: "forge", hub: false },
-        { id: "show", hub: true },
-        { id: "review", hub: true },
-      ],
+      PANEL_ITEMS.filter((item) => item.hub).map((item) => item.id),
+      ["show", "review"],
     );
   });
 
-  it("merges own panel IDs without losing foreign entries or creating duplicates", () => {
-    const result = mergeWorkspacePanels(["files", "custom-tool", "changes", "custom-tool"], PANEL_IDS);
-    assert.deepEqual(result.next, ["files", "custom-tool", "changes", "search", "viewer", "forge", "show", "review"]);
-    assert.deepEqual(result.added, ["search", "viewer", "forge", "show", "review"]);
+  it("never reuses the names sheet-tabs draws its own buttons for", () => {
+    assert.deepEqual(STOCK_PANEL_IDS, ["files", "changes"]);
+    for (const id of STOCK_PANEL_IDS) assert.equal(PANEL_IDS.includes(id), false);
+  });
+
+  it("merges own panel IDs, drops the stock names and keeps foreign entries", () => {
+    const result = mergeWorkspacePanels(["files", "custom-tool", "changes", "custom-tool"]);
+    assert.deepEqual(result.next, ["custom-tool", ...OWN]);
+    assert.deepEqual(result.added, OWN);
     assert.equal(result.changed, true);
 
-    const idempotent = mergeWorkspacePanels(result.next, PANEL_IDS);
-    assert.deepEqual(idempotent.next, ["files", "custom-tool", "changes", "search", "viewer", "forge", "show", "review"]);
+    const idempotent = mergeWorkspacePanels(result.next);
+    assert.deepEqual(idempotent.next, result.next);
     assert.deepEqual(idempotent.added, []);
     assert.equal(idempotent.changed, false);
   });
 
-  it("falls back to shipped base panels when workspace.panels is unset", () => {
-    const result = mergeWorkspacePanels(undefined, PANEL_IDS);
-    assert.deepEqual(result.next, ["files", "changes", "search", "viewer", "forge", "show", "review"]);
-    assert.deepEqual(result.added, ["search", "viewer", "forge", "show", "review"]);
-    assert.equal(result.changed, true);
+  it("registers only own panels when workspace.panels is unset", () => {
+    for (const unset of [undefined, null, false]) {
+      const result = mergeWorkspacePanels(unset);
+      assert.deepEqual(result.next, OWN);
+      assert.equal(result.changed, true);
+    }
   });
 
-  it("removes only self-added IDs on cleanup while preserving foreign entries", () => {
-    const merged = mergeWorkspacePanels(["files", "changes", "foreign-panel"], PANEL_IDS);
-    // Another mod added another panel after init
-    const live = [...merged.next, "later-panel"];
+  it("claims the list again when a closing copy restored the stock names", () => {
+    const first = mergeWorkspacePanels(["files", "changes"]);
+    const released = cleanupWorkspacePanels(first.next, first.added);
+    assert.deepEqual(mergeWorkspacePanels(released.next).next, OWN);
+  });
 
+  it("restores the stock names for other layouts on cleanup and keeps foreign entries", () => {
+    const merged = mergeWorkspacePanels(["files", "changes", "foreign-panel"]);
+    const live = [...merged.next, "later-panel"];
     const cleaned = cleanupWorkspacePanels(live, merged.added);
     assert.deepEqual(cleaned.next, ["files", "changes", "foreign-panel", "later-panel"]);
     assert.equal(cleaned.changed, true);
 
+    // Nach einem harten Ende stehen unsere IDs schon in der Liste, `added` ist dann leer.
+    assert.deepEqual(cleanupWorkspacePanels(["hw-files", "hw-changes", "search"], []).next, [
+      "files",
+      "changes",
+      "search",
+    ]);
+
     const noop = cleanupWorkspacePanels(["files", "changes"], []);
     assert.deepEqual(noop.next, ["files", "changes"]);
     assert.equal(noop.changed, false);
+    assert.deepEqual(cleanupWorkspacePanels(undefined), { next: null, changed: false });
   });
 });
 
-function makeTree({ hidden = false, active = "files", childIds = ["files", "changes", "search", "viewer", "forge", "show", "review"] } = {}) {
+function makeTree({ hidden = false, active = "hw-files", childIds = OWN } = {}) {
   return {
     id: "root",
     type: "row",
@@ -95,8 +107,8 @@ describe("hw-panel-bar layout inspection", () => {
   });
 
   it("checks whether show and review exist inside panel-body and marks availability", () => {
-    const partialTree = makeTree({ childIds: ["files", "changes"] });
-    assert.equal(hasPanelChild(partialTree, "files"), true);
+    const partialTree = makeTree({ childIds: ["hw-files", "hw-changes"] });
+    assert.equal(hasPanelChild(partialTree, "hw-files"), true);
     assert.equal(hasPanelChild(partialTree, "show"), false);
     assert.equal(hasPanelChild(partialTree, "review"), false);
 
@@ -107,8 +119,8 @@ describe("hw-panel-bar layout inspection", () => {
         available: item.available,
       })),
       [
-        { id: "files", hub: false, available: true },
-        { id: "changes", hub: false, available: true },
+        { id: "hw-files", hub: false, available: true },
+        { id: "hw-changes", hub: false, available: true },
         { id: "search", hub: false, available: false },
         { id: "viewer", hub: false, available: false },
         { id: "forge", hub: false, available: false },
@@ -121,27 +133,27 @@ describe("hw-panel-bar layout inspection", () => {
 
 describe("hw-panel-bar command generation", () => {
   it("selects and shows the side panel when clicking an inactive or closed tool", () => {
-    assert.deepEqual(panelToggleCommands("changes", null), [
-      { name: "layout.select", args: { stack: "panel-body", child: "changes" } },
+    assert.deepEqual(panelToggleCommands("hw-changes", null), [
+      { name: "layout.select", args: { stack: "panel-body", child: "hw-changes" } },
       { name: "layout.show", args: { id: "panel" } },
     ]);
-    assert.deepEqual(panelToggleCommands("show", "files"), [
+    assert.deepEqual(panelToggleCommands("show", "hw-files"), [
       { name: "layout.select", args: { stack: "panel-body", child: "show" } },
       { name: "layout.show", args: { id: "panel" } },
     ]);
   });
 
-  it("hides the side panel when clicking the already active tool or close button", () => {
+  it("hides the side panel when clicking the already active tool", () => {
     assert.deepEqual(panelToggleCommands("show", "show"), [
-      { name: "layout.hide", args: { id: "panel" } },
-    ]);
-    assert.deepEqual(panelCloseCommands(), [
       { name: "layout.hide", args: { id: "panel" } },
     ]);
   });
 
-  it("parses valid toggle:<panelId> commands and rejects unknown or malformed ones", () => {
-    for (const id of PANEL_IDS) {
+  it("parses valid toggle:<name> commands and rejects unknown or malformed ones", () => {
+    // Die Tastenbelegung (`toggle:files`) bleibt stabil, obwohl die Knoten anders heißen.
+    assert.equal(parseTogglePanelCommand("toggle:files"), "hw-files");
+    assert.equal(parseTogglePanelCommand("toggle:changes"), "hw-changes");
+    for (const id of ["search", "viewer", "forge", "show", "review"]) {
       assert.equal(parseTogglePanelCommand(`toggle:${id}`), id);
     }
     assert.equal(parseTogglePanelCommand("toggle:unknown"), null);

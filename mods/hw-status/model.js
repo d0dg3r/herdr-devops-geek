@@ -1,11 +1,5 @@
 // Pure logic for hw-status (no gpui-* or herdr imports).
-// Note: herdr-app sandboxes each mod directory, so cross-mod imports like
-// `../hw-panel-bar/model.js` are rejected by `herdr-app check`. Keep these
-// panel constants/helpers aligned with `mods/hw-panel-bar/model.js` (verified
-// by `tests/hw-status.test.mjs`).
 
-export const PANEL_NODE_ID = "panel";
-export const PANEL_STACK_ID = "panel-body";
 export const MACHINE_COLORS_KEY = "hw.machineColors";
 export const FORGE_UNREAD_KEY = "hw.forge.unread";
 export const QUOTA_SUMMARY_KEY = "hw.quota.summary";
@@ -106,70 +100,6 @@ export function resolveMachineColor(
 }
 
 /**
- * Canonical seven Side Panel tools (kept identical to hw-panel-bar/model.js).
- */
-export const STATUS_PANEL_ITEMS = [
-  { id: "files", label: "Files", icon: "mods/files/file.svg" },
-  { id: "changes", label: "Changes", icon: "mods/changes/changes.svg" },
-  { id: "search", label: "Search", icon: "mods/workspace-chrome/search.svg" },
-  { id: "viewer", label: "Viewer", icon: "mods/workspace-chrome/files.svg" },
-  { id: "forge", label: "Forge", icon: "mods/workspace-chrome/git-compare.svg" },
-  { id: "show", label: "Show", icon: "mods/workspace-chrome/layers.svg", hub: true },
-  { id: "review", label: "Review", icon: "mods/workspace-chrome/file-text.svg", hub: true },
-];
-
-/**
- * Finds a layout node by `id` across `children` and `floating` arrays.
- */
-export function findNode(node, id) {
-  if (!node || typeof node !== "object") return null;
-  if (node.id === id) return node;
-  const nested = [];
-  if (Array.isArray(node.children)) nested.push(...node.children);
-  if (Array.isArray(node.floating)) nested.push(...node.floating);
-  for (const child of nested) {
-    const found = findNode(child, id);
-    if (found) return found;
-  }
-  return null;
-}
-
-/**
- * Returns the active stack child ID of `panel-body`, or null when `panel` is hidden/missing.
- */
-export function getActivePanel(tree) {
-  const panel = findNode(tree, PANEL_NODE_ID);
-  if (!panel || panel.hidden) return null;
-  const body = findNode(tree, PANEL_STACK_ID);
-  return typeof body?.active === "string" ? body.active : null;
-}
-
-/**
- * Enriches panel entries with `available` based on whether their node exists in `panel-body`.
- */
-export function resolvePanelItems(tree, items = STATUS_PANEL_ITEMS) {
-  const body = findNode(tree, PANEL_STACK_ID);
-  const childIds = new Set(
-    Array.isArray(body?.children) ? body.children.map((child) => child?.id).filter(Boolean) : [],
-  );
-  return items.map((item) => ({
-    ...item,
-    hub: Boolean(item.hub),
-    available: childIds.has(item.id),
-  }));
-}
-
-function panelToggleCommands(id, activePanel) {
-  if (id === activePanel) {
-    return [{ name: "layout.hide", args: { id: PANEL_NODE_ID } }];
-  }
-  return [
-    { name: "layout.select", args: { stack: PANEL_STACK_ID, child: id } },
-    { name: "layout.show", args: { id: PANEL_NODE_ID } },
-  ];
-}
-
-/**
  * Resolves the active machine, space name, and git branch shown on the left of the Status Bar.
  */
 export function resolveStatusContext({ spaces, panes, focused } = {}) {
@@ -253,12 +183,4 @@ export function pickNextAttentionAgent(agents, currentAddress) {
   const currentIndex = waiting.findIndex((agent) => agent.address === currentAddress);
   const nextIndex = currentIndex >= 0 ? (currentIndex + 1) % waiting.length : 0;
   return waiting[nextIndex].address;
-}
-
-/**
- * Computes synchronized Side Panel toggle commands for the Status Bar.
- */
-export function statusPanelToggleCommands(layoutTree, panelId) {
-  const active = getActivePanel(layoutTree);
-  return panelToggleCommands(panelId, active);
 }

@@ -14,5 +14,5 @@ status: accepted
 
 ## Consequences
 
-- `hw-panel-bar` muss alle aktiven Side-Panel-IDs (`files`, `changes`, `search`, `show`, `review`) in `shared("workspace.panels")` pflegen, damit `sheet-tabs` beim Space-Wechsel keine gewählten Panels verwirft.
+- `hw-panel-bar` muss alle aktiven Side-Panel-IDs (seit ADR-0005 `hw-files` und `hw-changes` statt `files` und `changes`) in `shared("workspace.panels")` pflegen, damit `sheet-tabs` beim Space-Wechsel keine gewählten Panels verwirft.
 - Änderungen am Node-Tree dürfen die IDs `sidebar`, `sheet-left-margin`, `panel` und `panel-body` nicht umbenennen, solange Shipped `sheet-tabs` eingebunden bleibt.
