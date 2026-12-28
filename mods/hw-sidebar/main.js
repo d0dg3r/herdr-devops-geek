@@ -76,6 +76,7 @@ import {
   unlinkDiscoveryRoot,
 } from "./discovery.js";
 import { filterFolderSections, filterUnifiedView, parseNameFilter } from "./filter.js";
+import { HOST_TAB_KEY, buildHostTabs, filterByHost, resolveHostTab, targetMachine } from "./hosts.js";
 import {
   MACHINE_COLORS_KEY,
   MACHINE_PALETTE,
@@ -713,7 +714,7 @@ export default class HwSidebar extends View {
     cx.notify();
   }
 
-  openSpaceMenu(space, { fromAktiv = false, aktivIds = null } = {}) {
+  openSpaceMenu(space, { fromAktiv = false, aktivIds = null, aktivAllIds = null } = {}) {
     if (checking()) return;
     openOverlay({
       mod: "hw-sidebar",
@@ -727,6 +728,7 @@ export default class HwSidebar extends View {
         machine: normalizeMachine(space.machine),
         fromAktiv: Boolean(fromAktiv),
         aktivIds: Array.isArray(aktivIds) ? aktivIds : [],
+        aktivAllIds: Array.isArray(aktivAllIds) ? aktivAllIds : null,
       },
     });
   }
@@ -2291,7 +2293,7 @@ export default class HwSidebar extends View {
     run("layout.show", { id: "panel" });
   }
 
-  renderActiveCockpitSection(t, activeEntries, cx, aktivOrder = parseAktivOrder(null)) {
+  renderActiveCockpitSection(t, activeEntries, cx, aktivOrder = parseAktivOrder(null), aktivAllIds = null) {
     if (!Array.isArray(activeEntries) || activeEntries.length === 0) return [];
     const repoUnreadMap = shared(FORGE_REPO_UNREAD_KEY);
     const forgeSummary = shared(FORGE_SUMMARY_KEY);
@@ -2485,7 +2487,7 @@ export default class HwSidebar extends View {
           this.dragAktivActive = false;
           if (from && over === space.id && from !== space.id) {
             this.writeAktivOrder(
-              reorderAktivSpace(this.readAktivOrder(), aktivIds, from, space.id),
+              reorderAktivSpace(this.readAktivOrder(), aktivIds, from, space.id, aktivAllIds),
             );
           } else if (from === space.id && !checking()) {
             run("space.select", { id: space.id });
@@ -2508,7 +2510,7 @@ export default class HwSidebar extends View {
             })
             .on_mouse_down("right", (_e, cx) => {
               cx.stop_propagation();
-              this.openSpaceMenu(space, { fromAktiv: true, aktivIds });
+              this.openSpaceMenu(space, { fromAktiv: true, aktivIds, aktivAllIds });
             })
             .child(
               h_flex()
@@ -2868,7 +2870,7 @@ export default class HwSidebar extends View {
     return [header, ...dragBanner, ...cards, div().h(1).my(SPACE.sm).mx(SPACE.xs).flex_none().bg(t.border)];
   }
 
-  renderMachineGroup(t, group, { narrow, showHeaders, markMode, colors, agentsBySpace, now, foldersState, allAgents, machineColors, colorsEnabled, homeDir = null, hideNestedAgents = false, nameFilter = "" }) {
+  renderMachineGroup(t, group, { narrow, showHeaders, markMode, colors, agentsBySpace, now, foldersState, allAgents, machineColors, colorsEnabled, homeDir = null, hideNestedAgents = false, nameFilter = "", foldable = true }) {
     const filtering = parseNameFilter(nameFilter).length > 0;
     if (filtering) group = { ...group, folded: false };
     const mColor = resolveMachineColor(group.name, machineColors, { enabled: colorsEnabled, themeColors: t });
@@ -2885,8 +2887,6 @@ export default class HwSidebar extends View {
       .map(text("meta"))
       .font_medium()
       .text_color(t.muted)
-      .cursor_pointer()
-      .hover((s) => s.bg(t.hover))
       .when(narrow, (el) =>
         el.mt(SPACE.xs).w(RAIL_CELL).justify_center().tooltip(
           group.isLocal ? "This computer" : `${group.label} · ${group.connected ? "connected" : group.state}`,
@@ -2896,11 +2896,16 @@ export default class HwSidebar extends View {
         cx.stop_propagation();
         this.openMachineColorMenu(group.key, group.label);
       })
-      .on_click((_e, cx) => {
-        const next = toggleMachineFold(readFoldedMachines(), group.key);
-        writeJsonStorage("machines.folded", next);
-        cx.notify();
-      })
+      .when(foldable, (el) =>
+        el
+          .cursor_pointer()
+          .hover((s) => s.bg(t.hover))
+          .on_click((_e, cx) => {
+            const next = toggleMachineFold(readFoldedMachines(), group.key);
+            writeJsonStorage("machines.folded", next);
+            cx.notify();
+          }),
+      )
       .when(Boolean(mColor) && !narrow, (el) =>
         el.child(div().size(DOT.sm).rounded_full().flex_none().bg(mColor)),
       )
@@ -2946,7 +2951,7 @@ export default class HwSidebar extends View {
               .child(icon("plus", ICON.sm)),
           )
           .child(div().size(DOT.sm).rounded_full().flex_none().bg(group.connected ? t.ansi2 : t.dim))
-          .child(icon(group.folded ? "chevron-right" : "chevron-down", ICON.sm)),
+          .when(foldable, (c) => c.child(icon(group.folded ? "chevron-right" : "chevron-down", ICON.sm))),
       );
 
     const spaceItems = [];
@@ -3276,6 +3281,53 @@ export default class HwSidebar extends View {
       );
   }
 
+  /** Tabs oben in der Leiste: „All“ und ein Tab je Rechner. */
+  renderHostTabs(t, tabs, machineColors, colorsEnabled) {
+    return h_flex()
+      .id("hw-host-tabs")
+      .mx(SPACE.md)
+      .mt(SPACE.xs)
+      .gap(SPACE.xs)
+      .flex_none()
+      .flex_wrap()
+      .children(
+        tabs.map((tab) => {
+          const color =
+            tab.key === null
+              ? null
+              : resolveMachineColor(tab.name, machineColors, { enabled: colorsEnabled, themeColors: t });
+          const where = tab.key === null ? "every machine" : tab.key === "local" ? "this computer" : tab.label;
+          const hint = [
+            `Show ${tab.key === null ? "" : "only "}${where}`,
+            tab.connected ? null : tab.state,
+            tab.status ? `agent ${tab.status}` : null,
+          ];
+          return h_flex()
+            .id(`hw-host-tab-${tab.key ?? "*"}`)
+            .h(ROW.sm)
+            .max_w_full()
+            .min_w(0)
+            .px(SPACE.md)
+            .gap(SPACE.xs)
+            .items_center()
+            .rounded(RADIUS.md)
+            .map(text("meta"))
+            .font_medium()
+            .cursor_pointer()
+            .text_color(tab.active ? t.foreground : t.muted)
+            .when(tab.active, (el) => el.bg(color ? alphaHex(color, "40") : t.selected))
+            .when(!tab.active, (el) => el.hover((s) => s.bg(t.hover).text_color(t.foreground)))
+            .tooltip(hint.filter(Boolean).join(" · "))
+            .on_mouse_down("left", (_e, evCx) => evCx.stop_propagation())
+            .on_click(() => {
+              if (!checking()) setShared(HOST_TAB_KEY, tab.key);
+            })
+            .child(div().min_w(0).truncate().child(tab.label))
+            .when(Boolean(tab.status), (el) => el.child(folderStatusDot(t, tab.status, DOT.sm)));
+        }),
+      );
+  }
+
   renderSpaces(t, narrow, opts, allSpaces, allAgents, allTerminals, now, foldersState, cx) {
     this.ensureDiscoveryRootsScanned(cx);
     const homeDir = safeHome();
@@ -3284,17 +3336,29 @@ export default class HwSidebar extends View {
     if (assigned.changed && !checking()) setShared("space.colors", assigned.colors);
 
     const foldedMachines = readFoldedMachines();
-    const groups = groupSpacesByMachine(allSpaces, {
+    const allGroups = groupSpacesByMachine(allSpaces, {
       coreMachines: this.coreMachines,
       foldedMachines,
       machineStates: machines(),
     });
-    const showHeaders = groups.length > 1;
+    const showHeaders = allGroups.length > 1;
+    // Die schmale Leiste hat keine Tabs und zeigt darum immer alle Rechner.
+    const host = narrow ? null : resolveHostTab(shared(HOST_TAB_KEY), allGroups);
+    const hostTabs = narrow
+      ? []
+      : buildHostTabs({ groups: allGroups, selected: host, spaces: allSpaces, agents: allAgents });
+    const { groups, spaces: hostSpaces, agents: hostAgents, discoveryConfig } = filterByHost(host, {
+      groups: allGroups,
+      spaces: allSpaces,
+      agents: allAgents,
+      discoveryConfig: this.readDiscoveryConfig(),
+    });
+    const aktivAllIds = host === null ? null : allSpaces.map((space) => space.id);
     const markMode = opts.space_marks === "color" ? "color" : "letter";
     const embedAgents = opts.agents !== "list";
     const agentsBySpace = embedAgents
       ? buildSpaceAgentsMap({
-          agents: allAgents,
+          agents: hostAgents,
           terminals: allTerminals,
           helperMode: opts.helpers === "folded" ? "folded" : "show",
           helperFolds: readHelperFolds(),
@@ -3314,13 +3378,13 @@ export default class HwSidebar extends View {
       if (cx) this.ensureManualRemotes(allSpaces, allAgents, allPanes, cx);
       const aktivOrder = embedAgents ? this.readAktivOrder() : null;
       const fullView = buildUnifiedRepoView({
-        spaces: allSpaces,
-        agents: allAgents,
+        spaces: hostSpaces,
+        agents: hostAgents,
         terminals: allTerminals,
         panes: allPanes,
         discoveryCache: this.discoveryCache,
         manualRemoteCache: this.remoteCache,
-        discoveryConfig: this.readDiscoveryConfig(),
+        discoveryConfig,
         spaceFolders: foldersState,
         machineColors,
         colorsEnabled,
@@ -3334,7 +3398,7 @@ export default class HwSidebar extends View {
       const expandedFolders = new Set(readUnifiedExpandedFolders());
       const foldedSubfolders = new Set(filtering ? [] : readFoldedSubfolders());
       const aktivItems = embedAgents && !filtering
-        ? this.renderActiveCockpitSection(t, unified.activeEntries, cx, aktivOrder)
+        ? this.renderActiveCockpitSection(t, unified.activeEntries, cx, aktivOrder, aktivAllIds)
         : [];
       children = [...aktivItems];
 
@@ -3466,7 +3530,7 @@ export default class HwSidebar extends View {
         ? this.renderActiveCockpitSection(
             t,
             buildActiveCockpitEntries({
-              spaces: allSpaces,
+              spaces: hostSpaces,
               coreMachines: this.coreMachines,
               agentsBySpace,
               terminals: allTerminals,
@@ -3480,6 +3544,7 @@ export default class HwSidebar extends View {
             }),
             cx,
             aktivOrder,
+            aktivAllIds,
           )
         : [];
       const machineItems = groups.flatMap((group) =>
@@ -3497,22 +3562,28 @@ export default class HwSidebar extends View {
           homeDir,
           hideNestedAgents: showAktiv,
           nameFilter,
+          foldable: host === null,
         }),
       );
       children = [...aktivItems, ...machineItems];
     }
-    if (filtering && children.length === 0) {
+    const hostLabel = hostTabs.find((tab) => tab.active && tab.key !== null)?.label ?? null;
+    if ((filtering || host !== null) && children.length === 0) {
       children.push(
         div()
           .px(SPACE.md)
           .py(SPACE.sm)
           .map(text("meta"))
           .text_color(t.muted)
-          .child(`No space or repo matches “${nameFilter.trim()}”`),
+          .child(
+            filtering
+              ? `No space or repo matches “${nameFilter.trim()}”${hostLabel ? ` on ${hostLabel}` : ""}`
+              : `No spaces or repos on ${hostLabel} yet`,
+          ),
       );
     }
 
-    const activeMachine = normalizeMachine(allSpaces.find((s) => s.active)?.machine);
+    const target = targetMachine(host, normalizeMachine(allSpaces.find((s) => s.active)?.machine));
     const viewToggle = this.button(
       t,
       "hw-view-toggle",
@@ -3532,19 +3603,21 @@ export default class HwSidebar extends View {
           .child(viewToggle)
           .child(
             this.button(t, "hw-add-discovery", "folder-plus", "Open folder & scan repos", (_e, evCx) => {
-              if (activeMachine) this.openDiscoveryPrompt({ machine: activeMachine });
+              if (target) this.openDiscoveryPrompt({ machine: target });
               else this.addDiscoveryRootLocal(evCx);
             }),
           )
           .child(
             this.button(t, "hw-new-folder", "folder", "New empty folder", () => {
-              this.openFolderPrompt({ mode: "create", on: activeMachine });
+              this.openFolderPrompt({ mode: "create", on: target });
             }),
           ),
       )
       .child(
-        this.button(t, "hw-new-space", "plus", "New space", () => {
-          if (!checking()) run("space.new");
+        this.button(t, "hw-new-space", "plus", hostLabel ? `New space on ${hostLabel}` : "New space", () => {
+          if (checking()) return;
+          if (host === null) run("space.new");
+          else run("space.new", { machine: target ?? "" });
         }),
       );
 
@@ -3555,6 +3628,9 @@ export default class HwSidebar extends View {
       .on_window_mouse_move((e, evCx) => {
         if (e.pressed_button !== "left") this.cancelAktivDrag(evCx);
       })
+      .when(hostTabs.length > 0, (el) =>
+        el.child(this.renderHostTabs(t, hostTabs, machineColors, colorsEnabled)),
+      )
       .child(
         this.heading(t, narrow ? "" : "Spaces")
           .mt(SPACE.xxs)
@@ -3576,6 +3652,14 @@ export default class HwSidebar extends View {
           .on_mouse_up("left", (_e, evCx) => this.cancelAktivDrag(evCx))
           .children(children),
       );
+  }
+
+  /** Agents für die Liste unten, passend zum Rechner-Tab der Spaces-Zone. */
+  hostAgents(narrow, allSpaces, allAgents) {
+    if (narrow) return allAgents;
+    const groups = groupSpacesByMachine(allSpaces, { coreMachines: machines().filter((m) => m?.name) });
+    const host = resolveHostTab(shared(HOST_TAB_KEY), groups);
+    return filterByHost(host, { groups, spaces: allSpaces, agents: allAgents }).agents;
   }
 
   renderAgents(t, narrow, opts, allAgents, allTerminals, now, allSpaces) {
@@ -4021,6 +4105,7 @@ export default class HwSidebar extends View {
     const machine = normalizeMachine(opts.machine);
     const fromAktiv = Boolean(opts.fromAktiv);
     const aktivIds = Array.isArray(opts.aktivIds) ? opts.aktivIds : [];
+    const aktivAllIds = Array.isArray(opts.aktivAllIds) ? opts.aktivAllIds : null;
     const aktivOrder = this.readAktivOrder();
     const foldersState = this.readFolders();
     const compatibleFolders = foldersState.root.filter(
@@ -4054,7 +4139,9 @@ export default class HwSidebar extends View {
           danger: false,
           run: () => {
             if (checking()) return;
-            this.writeAktivOrder(moveAktivSpace(this.readAktivOrder(), aktivIds, spaceId, "top"));
+            this.writeAktivOrder(
+              moveAktivSpace(this.readAktivOrder(), aktivIds, spaceId, "top", aktivAllIds),
+            );
             closeOverlay(opts.overlay);
           },
         });
@@ -4066,7 +4153,9 @@ export default class HwSidebar extends View {
           danger: false,
           run: () => {
             if (checking()) return;
-            this.writeAktivOrder(moveAktivSpace(this.readAktivOrder(), aktivIds, spaceId, "up"));
+            this.writeAktivOrder(
+              moveAktivSpace(this.readAktivOrder(), aktivIds, spaceId, "up", aktivAllIds),
+            );
             closeOverlay(opts.overlay);
           },
         });
@@ -4080,7 +4169,9 @@ export default class HwSidebar extends View {
           danger: false,
           run: () => {
             if (checking()) return;
-            this.writeAktivOrder(moveAktivSpace(this.readAktivOrder(), aktivIds, spaceId, "down"));
+            this.writeAktivOrder(
+              moveAktivSpace(this.readAktivOrder(), aktivIds, spaceId, "down", aktivAllIds),
+            );
             closeOverlay(opts.overlay);
           },
         });
@@ -4092,7 +4183,9 @@ export default class HwSidebar extends View {
           danger: false,
           run: () => {
             if (checking()) return;
-            this.writeAktivOrder(moveAktivSpace(this.readAktivOrder(), aktivIds, spaceId, "bottom"));
+            this.writeAktivOrder(
+              moveAktivSpace(this.readAktivOrder(), aktivIds, spaceId, "bottom", aktivAllIds),
+            );
             closeOverlay(opts.overlay);
           },
         });
@@ -4315,7 +4408,7 @@ export default class HwSidebar extends View {
       case "foot":
         return this.renderFooter(t, narrow, allSpaces);
       case "agents":
-        return this.renderAgents(t, narrow, opts, allAgents, allTerminals, now, allSpaces);
+        return this.renderAgents(t, narrow, opts, this.hostAgents(narrow, allSpaces, allAgents), allTerminals, now, allSpaces);
       default:
         return this.renderSpaces(t, narrow, opts, allSpaces, allAgents, allTerminals, now, foldersState, cx);
     }

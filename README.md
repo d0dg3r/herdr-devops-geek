@@ -15,6 +15,7 @@
   - **Stable Ordering, Pinning & Drag-and-Drop**: Zero jumping when switching spaces or when agent states change. Toggle between `Manuell`, `A–Z`, and `Status`; pin favorites to the top; drag cards with clear drop bars; or jump directly to top/bottom via context menu.
   - **Recursive Auto-Discovery Tree**: Pick a local folder via the native OS picker or browse remote machines interactively (`..`, `~`, clickable subdirectories) — ignores symlinks and build dirs (`node_modules`, `target`, `dist`, `.venv`, etc.).
   - **Host Telemetry & Idle Cleanup**: Compact CPU / GPU / RAM / DSK telemetry bar per connected host and one-click closing of spaces without running agents.
+  - **Host Tabs**: `All`, `Local`, and one tab per machine at the top of the sidebar narrow both views, the `AKTIV` cards, and new spaces to that host. A dot marks hidden hosts where an agent waits or has finished.
 - **Unified Cross-Machine Repo View**
   - Switch between **Machine View** and **Unified Repo View** (`Alt+Shift+U`) to merge identical Git repositories across local and remote machines into a single `AKTIV` card and collapsible tree with clickable machine pills.
   - Uses each terminal's live working directory (`pane.cwd`) rather than stale creation paths.

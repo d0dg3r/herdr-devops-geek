@@ -403,7 +403,20 @@ export function toggleAktivPin(raw, spaceId) {
   return { ...current, pinned };
 }
 
-export function moveAktivSpace(raw, visibleIds, spaceId, direction) {
+/**
+ * Neue Reihenfolge der sichtbaren Karten speichern. Ohne `allIds` rücken unsichtbare IDs ans Ende.
+ * Mit `allIds` (Rechner-Tab aktiv) behalten Karten anderer Rechner ihren Platz.
+ */
+function mergeAktivGroup(stored, nextGroup, allIds) {
+  if (!Array.isArray(allIds)) {
+    return [...nextGroup, ...stored.filter((id) => !nextGroup.includes(id))];
+  }
+  const moved = new Set(nextGroup);
+  const queue = [...nextGroup];
+  return dedupeIds([...stored, ...allIds, ...nextGroup]).map((id) => (moved.has(id) ? queue.shift() : id));
+}
+
+export function moveAktivSpace(raw, visibleIds, spaceId, direction, allIds = null) {
   const current = parseAktivOrder(raw);
   if (typeof spaceId !== "string" || spaceId.length === 0) return current;
   if (direction !== "up" && direction !== "down" && direction !== "top" && direction !== "bottom") {
@@ -423,14 +436,12 @@ export function moveAktivSpace(raw, visibleIds, spaceId, direction) {
   const [moved] = nextGroup.splice(idx, 1);
   nextGroup.splice(targetIdx, 0, moved);
   if (isPinned) {
-    const hidden = current.pinned.filter((id) => !nextGroup.includes(id));
-    return { ...current, pinned: [...nextGroup, ...hidden] };
+    return { ...current, pinned: mergeAktivGroup(current.pinned, nextGroup, allIds && []) };
   }
-  const hidden = current.order.filter((id) => !nextGroup.includes(id));
-  return { ...current, mode: "manual", order: [...nextGroup, ...hidden] };
+  return { ...current, mode: "manual", order: mergeAktivGroup(current.order, nextGroup, allIds) };
 }
 
-export function reorderAktivSpace(raw, visibleIds, fromId, targetId) {
+export function reorderAktivSpace(raw, visibleIds, fromId, targetId, allIds = null) {
   const current = parseAktivOrder(raw);
   if (typeof fromId !== "string" || !fromId || typeof targetId !== "string" || !targetId) {
     return current;
@@ -448,11 +459,9 @@ export function reorderAktivSpace(raw, visibleIds, fromId, targetId) {
   const [moved] = nextGroup.splice(fromIdx, 1);
   nextGroup.splice(toIdx, 0, moved);
   if (fromPinned) {
-    const hidden = current.pinned.filter((id) => !nextGroup.includes(id));
-    return { ...current, pinned: [...nextGroup, ...hidden] };
+    return { ...current, pinned: mergeAktivGroup(current.pinned, nextGroup, allIds && []) };
   }
-  const hidden = current.order.filter((id) => !nextGroup.includes(id));
-  return { ...current, mode: "manual", order: [...nextGroup, ...hidden] };
+  return { ...current, mode: "manual", order: mergeAktivGroup(current.order, nextGroup, allIds) };
 }
 
 export function resetAktivOrder() {
