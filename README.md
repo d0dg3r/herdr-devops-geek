@@ -53,7 +53,7 @@
 | System | Status |
 | --- | --- |
 | Linux (x86_64, arm64) | Supported; developed and used here daily |
-| macOS (Apple silicon) | Installer, tests, and browser lookup checked; window not tried yet |
+| macOS (Apple silicon) | Works; installer, layout, side panels, and menu tested. Embedded browser not confirmed yet |
 | Windows | Not supported yet |
 
 **[Installation guide](docs/install.md)**: commands for Arch, Debian, Ubuntu, Fedora, and macOS, what to install on remote machines, and troubleshooting.
@@ -64,6 +64,7 @@
 git clone https://github.com/d0dg3r/herdr-devops-geek.git
 cd herdr-devops-geek
 
+# Open Herdr once before this, so its default shortcuts exist
 # Preview symlinks and key merges without modifying anything
 ./scripts/link.sh --dry-run
 

@@ -5,7 +5,7 @@ Three steps: install Herdr, install the helper programs for your system, link th
 | System | Status |
 | --- | --- |
 | Linux (x86_64, arm64) | Supported; developed and used here daily |
-| macOS (Apple silicon) | Installer, tests, and browser lookup checked; window not tried yet |
+| macOS (Apple silicon) | Works; installer, layout, side panels, and menu tested. Embedded browser not confirmed yet |
 | macOS (Intel) | Herdr has no ready-made app; it must be built from source. Not tried |
 | Windows | [Not supported yet](#windows) |
 
@@ -32,6 +32,8 @@ curl -fsSL https://releases.herdr.dev/app/install.sh | sh
 ```
 
 On macOS you can use `brew install --cask herdr-app` instead. Linux needs a desktop session and a working Vulkan driver. See [herdr.dev/download](https://herdr.dev/download/) for current details.
+
+**Open Herdr once now.** It then writes its default shortcuts, which step 3 adds to.
 
 `~/.local/bin` must be on your `PATH`. Check with `herdr-app --version`; if the command is not found, add this to `~/.bashrc` or `~/.zshrc` and open a new terminal:
 
@@ -136,6 +138,8 @@ Run `--unlink` before you delete the folder.
 | Problem | Check |
 | --- | --- |
 | Layout missing in Settings | Run `./scripts/link.sh` again and read its output |
+| `link.sh` says `keys.json` is missing | Open Herdr once, then run it again |
+| Copy, paste, or other default shortcuts are gone | Rename `~/.config/herdr-app/keys.json`, restart Herdr, run `./scripts/link.sh` again. Add your own shortcuts back from the renamed file |
 | `jq` missing | Install it and run `link.sh` again; the shortcuts were not added |
 | Embedded browser does not start | `node --version` (20+); is Chromium or Chrome installed? |
 | No GitHub data | `gh auth status` |

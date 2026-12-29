@@ -4,6 +4,7 @@ import {
   chmodSync,
   copyFileSync,
   existsSync,
+  readdirSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -277,11 +278,31 @@ describe("scripts/link.sh symlinking and themes support", () => {
     assert.equal(readFileSync(keysTarget, "utf8"), afterFirstRaw);
   });
 
-  it("creates keys.json from {} when missing and respects --dry-run without filesystem changes", () => {
+  it("changes nothing until Herdr has written its default keys", () => {
+    const configDir = makeTempDir("hw-cfg-fresh-");
+    for (const args of [[], ["--dry-run"]]) {
+      const run = runLink(LINK_SCRIPT, configDir, args);
+      assert.equal(run.status, 1);
+      assert.match(run.stderr, /Herdr einmal starten/);
+      assert.deepEqual(readdirSync(configDir), []);
+    }
+  });
+
+  it("warns when the default keys are gone from keys.json", () => {
+    const configDir = makeTempDir("hw-cfg-lost-");
+    writeFileSync(path.join(configDir, "keys.json"), '{"layout:devops-geek":{}}');
+    const run = runLink(LINK_SCRIPT, configDir);
+    assert.equal(run.status, 0, run.stderr);
+    assert.match(run.stderr, /fehlen Herdrs Standardkürzel/);
+  });
+
+  it("respects --dry-run without filesystem changes", () => {
     const configDir = makeTempDir("hw-cfg-dry-");
+    const defaults = { global: { "ctrl-shift-p": "app.palette" } };
+    writeFileSync(path.join(configDir, "keys.json"), JSON.stringify(defaults));
     const dryRun = runLink(LINK_SCRIPT, configDir, ["--dry-run"]);
     assert.equal(dryRun.status, 0, dryRun.stderr);
-    assert.equal(existsSync(path.join(configDir, "keys.json")), false);
+    assert.deepEqual(JSON.parse(readFileSync(path.join(configDir, "keys.json"), "utf8")), defaults);
     assert.equal(existsSync(path.join(configDir, "layouts")), false);
     assert.equal(existsSync(path.join(configDir, "mods")), false);
     assert.equal(existsSync(path.join(configDir, "themes")), false);
@@ -291,7 +312,8 @@ describe("scripts/link.sh symlinking and themes support", () => {
     assert.equal(realRun.status, 0, realRun.stderr);
     const merged = JSON.parse(readFileSync(path.join(configDir, "keys.json"), "utf8"));
     const expected = JSON.parse(readFileSync(KEYS_FILE, "utf8"));
-    assert.deepEqual(merged, expected);
+    assert.deepEqual(merged, { ...defaults, ...expected });
+    assert.equal(realRun.stderr, "");
   });
 
   it("fails with a clear error when jq is missing and keys/*.json exist", () => {

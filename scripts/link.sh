@@ -157,6 +157,24 @@ require_jq() {
   fi
 }
 
+# Herdr schreibt seine Standardkürzel nur, solange es keine keys.json gibt. Legten wir sie zuerst an,
+# fehlten danach alle Kürzel außerhalb dieses Layouts (Kopieren, Einfügen, neue Tabs, …).
+require_herdr_keys() {
+  collect_key_files
+  [[ "${#key_files[@]}" -gt 0 ]] || return 0
+  require_jq
+  [[ ! -s "$TARGET_DIR/keys.json" ]] || return 0
+  printf 'Fehler: %s fehlt. Bitte Herdr einmal starten (es legt dort seine Standardkürzel an) und dieses Skript danach erneut ausführen.\n' "$TARGET_DIR/keys.json" >&2
+  exit 1
+}
+
+warn_without_global_keys() {
+  local keys_file="$TARGET_DIR/keys.json"
+  [[ -s "$keys_file" ]] || return 0
+  jq -e 'has("global")' "$keys_file" >/dev/null && return 0
+  printf 'Warnung: In %s fehlen Herdrs Standardkürzel. Zum Wiederherstellen: Datei umbenennen, Herdr neu starten, dieses Skript erneut ausführen.\n' "$keys_file" >&2
+}
+
 merge_keys() {
   collect_key_files
   [[ "${#key_files[@]}" -gt 0 ]] || return 0
@@ -168,13 +186,8 @@ merge_keys() {
   sections_label="$(jq -rs 'map(keys[]) | unique | join(", ")' "${key_files[@]}")"
 
   if [[ "$DRY_RUN" == true ]]; then
-    if [[ ! -d "$TARGET_DIR" ]]; then
-      printf '[dry-run] mkdir -p %s\n' "$TARGET_DIR"
-    fi
     if [[ -f "$keys_file" ]]; then
       printf '[dry-run] merge keys/*.json -> %s (Sections: %s)\n' "$keys_file" "$sections_label"
-    else
-      printf '[dry-run] create %s aus {} + keys/*.json (Sections: %s)\n' "$keys_file" "$sections_label"
     fi
     return 0
   fi
@@ -184,23 +197,13 @@ merge_keys() {
   tmp_file="$(mktemp -- "$TARGET_DIR/.keys.json.tmp.XXXXXX")"
 
   local jq_status=0
-  if [[ -s "$keys_file" ]]; then
-    jq -s '
-      if any(.[]; type != "object") then
-        error("keys.json und keys/*.json müssen JSON-Objekte sein")
-      else
-        .[0] + (.[1:] | add // {})
-      end
-    ' "$keys_file" "${key_files[@]}" > "$tmp_file" || jq_status=$?
-  else
-    jq -s '
-      if any(.[]; type != "object") then
-        error("keys/*.json müssen JSON-Objekte sein")
-      else
-        add // {}
-      end
-    ' "${key_files[@]}" > "$tmp_file" || jq_status=$?
-  fi
+  jq -s '
+    if any(.[]; type != "object") then
+      error("keys.json und keys/*.json müssen JSON-Objekte sein")
+    else
+      .[0] + (.[1:] | add // {})
+    end
+  ' "$keys_file" "${key_files[@]}" > "$tmp_file" || jq_status=$?
 
   if [[ "$jq_status" -ne 0 ]]; then
     rm -f -- "$tmp_file"
@@ -293,6 +296,7 @@ if [[ "$UNLINK" == true ]]; then
     printf 'Info: Keine auf %s zeigenden Symlinks oder Repo-Key-Sections in %s gefunden.\n' "$REPO_ROOT" "$TARGET_DIR"
   fi
 else
+  require_herdr_keys
   link_category "layouts"
   link_category "mods"
   link_category "themes"
@@ -301,6 +305,7 @@ else
     link_category "bin" "$BIN_DIR"
   fi
   merge_keys
+  warn_without_global_keys
   if [[ "$found_entries" -eq 0 ]]; then
     printf 'Info: Noch keine Layouts, Mods, Themes oder Keys in layouts/, mods/, themes/ oder keys/ vorhanden.\n'
   fi

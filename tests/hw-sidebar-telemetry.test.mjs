@@ -21,6 +21,13 @@ describe("hw-sidebar machine telemetry", () => {
     assert.match(cmd.args[1], /df -P \//);
   });
 
+  it("reads vm_stat's numbers with every awk and the disk that holds the files", () => {
+    const script = buildMachineTelemetryCommand().args[1];
+    // BWK awk (macOS) takes "\\." in a string as any character and would delete the whole number.
+    assert.doesNotMatch(script, /gsub\("\\/);
+    assert.match(script, /df -P \/System\/Volumes\/Data/);
+  });
+
   it("parses complete, partial, out-of-range, and empty telemetry output safely", () => {
     const full = parseMachineTelemetryOutput("15\t0\t27\t92\t76\t47\n", 12345);
     assert.deepEqual(full, {
