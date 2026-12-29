@@ -110,10 +110,14 @@ export default class StatusBar extends View {
       shared(MACHINE_COLORS_KEY),
       { enabled: isMachineColorsEnabled(opts), themeColors: t },
     );
-    const attention = aggregateAttention(agents());
+    const agentList = agents();
+    const attention = aggregateAttention(agentList);
+    const activeAgent = agentList.find((agent) => agent?.focused);
     const forgeUnread = normalizeUnreadCount(shared(FORGE_UNREAD_KEY));
     const restorableCount = normalizeRestorableCount(shared(SESSIONS_RESTORABLE_KEY));
-    const quotaChip = resolveQuotaChip(shared(QUOTA_SUMMARY_KEY), opts);
+    const quotaChip = resolveQuotaChip(shared(QUOTA_SUMMARY_KEY), opts, {
+      activeApp: activeAgent?.app ?? activeAgent?.program?.key ?? null,
+    });
     const stop = (_e, evCx) => evCx.stop_propagation();
 
     const machineIcon = ctx.isRemote
@@ -186,7 +190,7 @@ export default class StatusBar extends View {
             ),
           ),
       )
-      // Middle/Right: conditional Restore + quota chip + Forge badge + attention badges
+      // Middle/Right: conditional Restore + usage chip + Forge badge + attention badges
       .when(restorableCount > 0, (el) =>
         el.child(
           h_flex()
@@ -211,9 +215,9 @@ export default class StatusBar extends View {
       .when(Boolean(quotaChip), (el) => {
         const qColor =
           quotaChip.severity === "critical"
-            ? t.blocked
+            ? t.ansi1
             : quotaChip.severity === "warning"
-              ? t.working
+              ? t.ansi3
               : quotaChip.stale
                 ? t.dim
                 : t.muted;
@@ -231,7 +235,7 @@ export default class StatusBar extends View {
             .map(text("caption"))
             .font_medium()
             .when(!quotaChip.placeholder, (chip) => chip.font_family(FONT.mono))
-            .tooltip("Open agent quotas & budgets")
+            .tooltip("Agent usage")
             .on_mouse_down("left", stop)
             .on_click(() => run("hw-quota.toggle"))
             .child(quotaChip.text),

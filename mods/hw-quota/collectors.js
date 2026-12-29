@@ -1,14 +1,64 @@
-// Pure, ToS-safe official quota/usage parsers (no gpui-* or herdr imports, zero OAuth/cookie scraping).
+// Pure parsers and commands for agent usage (no gpui-* or herdr imports).
+// Jeder Wert kommt aus dem offiziellen Befehl des Agenten; Anmeldedaten liest nur er selbst.
 
-import { computePaceProjection } from "./model.js";
+const HOUR_MS = 60 * 60 * 1000;
+export const FIVE_HOURS_MS = 5 * HOUR_MS;
+export const SEVEN_DAYS_MS = 7 * 24 * HOUR_MS;
+const THIRTY_DAYS_MS = 30 * 24 * HOUR_MS;
 
-const FIVE_HOURS_MS = 5 * 60 * 60 * 1000;
-const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
-export const MAX_DROPIN_FILES = 32;
-export const MAX_DROPIN_BYTES = 8 * 1024;
+/** Exit-Code der Shell für „Programm nicht gefunden“. */
+export const MISSING_CODE = 127;
 
-function parseResetMs(value) {
-  if (typeof value === "number" && Number.isFinite(value)) {
+const CLAUDE_REQUEST =
+  '{"type":"control_request","request_id":"usage","request":{"subtype":"get_usage","skip_behaviors":true}}';
+
+/**
+ * Feste Reihenfolge der Karten. `apps` sind die Namen, unter denen Herdr den Agenten im
+ * Terminal meldet.
+ */
+export const PROVIDERS = [
+  {
+    id: "claude",
+    name: "Claude",
+    apps: ["claude-code", "claude"],
+    program: "claude",
+    // Nur eine Steueranfrage, keine Nachricht: verbraucht nichts vom Limit. Ohne den
+    // API-Key antwortet Claude Code für das Abo.
+    call: `printf '%s\\n' '${CLAUDE_REQUEST}' | env -u ANTHROPIC_API_KEY claude -p --safe-mode --no-session-persistence --input-format stream-json --output-format stream-json --verbose`,
+    parse: parseClaudeUsage,
+  },
+  { id: "grok", name: "Grok", apps: ["grok"], program: "grok", call: "grok usage --json </dev/null", parse: parseGrokUsage },
+  {
+    id: "agy",
+    name: "Antigravity",
+    apps: ["agy", "antigravity"],
+    program: "agy",
+    call: "agy usage --json </dev/null",
+    parse: parseAgyUsage,
+  },
+  {
+    id: "opencode",
+    name: "OpenCode",
+    apps: ["opencode"],
+    program: "opencode",
+    // Ohne --standalone startet der Aufruf einen Dienst, der danach weiterläuft.
+    call: "opencode stats --json --standalone </dev/null",
+    parse: parseOpenCodeStats,
+  },
+];
+
+/** Shell-Skript für einen Agenten, lokal und auf anderen Rechnern gleich. */
+export function usageScript(provider) {
+  return [
+    'PATH="$PATH:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin"',
+    `command -v ${provider.program} >/dev/null 2>&1 || exit ${MISSING_CODE}`,
+    'cd "$HOME" || exit 1',
+    provider.call,
+  ].join("\n");
+}
+
+function toMs(value) {
+  if (typeof value === "number" && Number.isFinite(value) && value > 0) {
     return value > 1e12 ? value : value * 1000;
   }
   if (typeof value === "string" && value.trim()) {
@@ -18,199 +68,193 @@ function parseResetMs(value) {
   return null;
 }
 
-/**
- * Parses Claude Code statusline cache JSON (`~/.claude/statusline/.usage-cache.json`).
- * NEVER touches `~/.claude/.credentials.json` or consumer OAuth endpoints.
- */
-export function parseClaudeStatuslineCache(raw, now = Date.now()) {
-  if (!raw || typeof raw !== "object") {
-    return { provider: "claude", shortLabel: "claude", state: "unreported", source: "statusline", windows: [], usedPercent: null };
-  }
-  const limits = raw.rate_limits ?? raw.rateLimits ?? {};
-  const windows = [];
-  for (const [key, label, windowMs] of [
-    ["five_hour", "5h", FIVE_HOURS_MS],
-    ["seven_day", "7d", SEVEN_DAYS_MS],
-  ]) {
-    const entry = limits[key];
-    if (!entry || typeof entry !== "object") continue;
-    const pct = Number(entry.used_percentage ?? entry.utilization ?? entry.usedPercent);
-    if (!Number.isFinite(pct)) continue;
-    const normalizedPct = pct <= 1 && entry.fraction ? pct * 100 : pct;
-    const resetsAtMs = parseResetMs(entry.resets_at ?? entry.resetsAt);
-    windows.push({
-      id: key,
-      label,
-      usedPercent: Math.max(0, Math.min(100, normalizedPct)),
-      resetsAtMs,
-      projectedPercent: computePaceProjection({ usedPercent: normalizedPct, resetsAtMs, windowMs, now }),
-    });
-  }
-  const primary = windows.find((w) => w.id === "seven_day") ?? windows[0] ?? null;
-  const cost = Number(raw.cost?.total_cost_usd ?? raw.totalCostUSD);
+/** Zahl oder null; `Number(null)` wäre 0 und damit ein erfundener Wert. */
+function toNumber(value) {
+  if (value === null || value === undefined || value === "" || typeof value === "boolean") return null;
+  const num = Number(value);
+  return Number.isFinite(num) ? num : null;
+}
+
+function makeWindow({ id, label, group = null, usedPercent, resetsAt, windowMs }) {
+  const pct = toNumber(usedPercent);
+  if (pct === null) return null;
   return {
-    provider: "claude",
-    shortLabel: "claude",
-    state: primary ? "fresh" : "unreported",
-    source: "statusline",
-    measuredAt: parseResetMs(raw.updated_at ?? raw.at) ?? now,
-    windows,
-    usedPercent: primary?.usedPercent ?? null,
-    projectedPercent: primary?.projectedPercent ?? null,
-    spentUsd: Number.isFinite(cost) ? cost : null,
-    estimated: false,
+    id,
+    label,
+    group,
+    usedPercent: Math.max(0, Math.min(100, pct)),
+    resetsAtMs: toMs(resetsAt),
+    windowMs,
   };
 }
 
-/**
- * Parses `agy usage --json` output (`command.data.groups[].buckets[]`).
- */
-export function parseAgyUsageJson(raw, now = Date.now()) {
-  const groups = raw?.command?.data?.groups ?? raw?.groups ?? [];
-  if (!Array.isArray(groups) || groups.length === 0) {
-    return { provider: "agy", shortLabel: "agy", state: "unreported", source: "cli", windows: [], usedPercent: null };
+function planName(value) {
+  if (typeof value !== "string" || !value.trim()) return null;
+  const name = value.trim().slice(0, 24);
+  return name[0].toUpperCase() + name.slice(1);
+}
+
+function reading(fields) {
+  return { plan: null, windows: [], spentUsd: null, spentSinceMs: null, reason: null, signedOut: false, ...fields };
+}
+
+const NO_LIMITS = "No limits reported";
+const SIGNED_OUT = "Not signed in";
+
+/** Antwort von Claude Code auf `get_usage`; davor und danach stehen andere Ereigniszeilen. */
+export function parseClaudeUsage(stdout) {
+  let body = null;
+  for (const line of String(stdout ?? "").split("\n")) {
+    if (!line.includes('"control_response"')) continue;
+    try {
+      const msg = JSON.parse(line);
+      if (msg?.type === "control_response" && msg.response?.subtype === "success") body = msg.response.response;
+    } catch {}
   }
+  if (!body) return null;
+  if (!body.rate_limits) {
+    return body.subscription_type
+      ? reading({ plan: planName(body.subscription_type), reason: NO_LIMITS })
+      : reading({ reason: "Not signed in to a Claude plan", signedOut: true });
+  }
+  const limits = body.rate_limits;
+  const main = (entry, id, label, windowMs) =>
+    makeWindow({
+      id,
+      label,
+      usedPercent: entry?.utilization_precise ?? entry?.utilization,
+      resetsAt: entry?.resets_at,
+      windowMs,
+    });
+  const windows = [
+    main(limits.five_hour, "five_hour", "5 h", FIVE_HOURS_MS),
+    main(limits.seven_day, "seven_day", "Week", SEVEN_DAYS_MS),
+  ];
+  // Limits einzelner Modelle nur, wenn sie angebrochen sind.
+  for (const entry of Array.isArray(limits.limits) ? limits.limits : []) {
+    const model = entry?.kind === "weekly_scoped" ? entry.scope?.model?.display_name : null;
+    if (typeof model !== "string" || !model) continue;
+    const win = makeWindow({
+      id: `model:${model}`,
+      label: model,
+      usedPercent: entry.percent_precise ?? entry.percent,
+      resetsAt: entry.resets_at,
+      windowMs: SEVEN_DAYS_MS,
+    });
+    if (win && win.usedPercent > 0) windows.push(win);
+  }
+  const known = windows.filter(Boolean);
+  return reading({
+    plan: planName(body.subscription_type),
+    windows: known,
+    reason: known.length === 0 ? NO_LIMITS : null,
+  });
+}
+
+const GROK_PERIODS = {
+  weekly: ["Week", SEVEN_DAYS_MS],
+  monthly: ["Month", THIRTY_DAYS_MS],
+};
+
+/** `grok usage --json` */
+export function parseGrokUsage(stdout) {
+  const raw = parseJson(stdout);
+  if (!raw) return null;
+  const [label, windowMs] = GROK_PERIODS[raw.period] ?? ["Limit", null];
+  const win = makeWindow({
+    id: String(raw.period || "limit"),
+    label,
+    usedPercent: raw.usedPercent,
+    resetsAt: raw.resetsAt,
+    windowMs,
+  });
+  if (!win && raw.status !== "ok") return null;
+  return reading({ plan: planName(raw.plan), windows: win ? [win] : [], reason: win ? null : NO_LIMITS });
+}
+
+/** `agy usage --json`: je Modellgruppe ein 5-Stunden- und ein Wochenlimit. */
+export function parseAgyUsage(stdout) {
+  const groups = parseJson(stdout)?.command?.data?.groups;
+  if (!Array.isArray(groups)) return null;
   const windows = [];
   for (const group of groups) {
-    const gName = String(group?.id ?? group?.name ?? "default");
+    const name = String(group?.name ?? "Models").replace(/\s+models$/i, "").replace(/\s+and\s+/i, "/");
+    const own = [];
     for (const bucket of Array.isArray(group?.buckets) ? group.buckets : []) {
-      const remaining = Number(bucket?.remaining_fraction ?? bucket?.remainingFraction);
-      if (!Number.isFinite(remaining)) continue;
-      const usedPercent = Math.max(0, Math.min(100, (1 - remaining) * 100));
-      const isWeekly = String(bucket?.window ?? "").includes("week") || String(bucket?.window ?? "") === "7d";
-      const resetsAtMs = parseResetMs(bucket?.reset_time ?? bucket?.resetTime);
-      windows.push({
-        id: `${gName}:${bucket?.window ?? "bucket"}`,
-        label: `${gName} ${isWeekly ? "7d" : "5h"}`,
-        usedPercent,
-        resetsAtMs,
-        projectedPercent: computePaceProjection({
-          usedPercent,
-          resetsAtMs,
-          windowMs: isWeekly ? SEVEN_DAYS_MS : FIVE_HOURS_MS,
-          now,
+      const remaining = toNumber(bucket?.remaining_fraction);
+      if (remaining === null) continue;
+      const weekly = bucket.window === "weekly";
+      own.push(
+        makeWindow({
+          id: String(bucket.id ?? `${name}:${bucket.window}`),
+          label: weekly ? "Week" : bucket.window === "5h" ? "5 h" : String(bucket.window ?? "Limit"),
+          group: name,
+          usedPercent: (1 - remaining) * 100,
+          resetsAt: bucket.reset_time,
+          windowMs: weekly ? SEVEN_DAYS_MS : bucket.window === "5h" ? FIVE_HOURS_MS : null,
         }),
-      });
+      );
     }
+    windows.push(...own.sort((a, b) => (a.windowMs ?? Infinity) - (b.windowMs ?? Infinity)));
   }
-  const highest = [...windows].sort((a, b) => b.usedPercent - a.usedPercent)[0] ?? null;
-  return {
-    provider: "agy",
-    shortLabel: "agy",
-    state: highest ? "fresh" : "unreported",
-    source: "cli",
-    measuredAt: now,
-    windows,
-    usedPercent: highest?.usedPercent ?? null,
-    projectedPercent: highest?.projectedPercent ?? null,
-    remainingUsd: null,
-    estimated: false,
-  };
+  return reading({ windows, reason: windows.length === 0 ? NO_LIMITS : null });
 }
 
-/**
- * Parses `grok usage --json` output safely across v1/v2 schemas.
- */
-export function parseGrokUsageJson(raw, now = Date.now()) {
-  if (!raw || typeof raw !== "object") {
-    return { provider: "grok", shortLabel: "grok", state: "unreported", source: "cli", windows: [], usedPercent: null };
-  }
-  const pct = Number(raw.usedPercent ?? raw.used_percent ?? raw.percent);
-  if (!Number.isFinite(pct)) {
-    return { provider: "grok", shortLabel: "grok", state: "unreported", source: "cli", windows: [], usedPercent: null };
-  }
-  const resetsAtMs = parseResetMs(raw.resetsAt ?? raw.resets_at);
-  const windowMs = raw.period === "weekly" ? SEVEN_DAYS_MS : FIVE_HOURS_MS;
-  const win = {
-    id: raw.period || "plan",
-    label: raw.period === "weekly" ? "7d" : "plan",
-    usedPercent: Math.max(0, Math.min(100, pct)),
-    resetsAtMs,
-    projectedPercent: computePaceProjection({ usedPercent: pct, resetsAtMs, windowMs, now }),
-  };
-  return {
-    provider: "grok",
-    shortLabel: "grok",
-    state: "fresh",
-    source: "cli",
-    measuredAt: now,
-    windows: [win],
-    usedPercent: win.usedPercent,
-    projectedPercent: win.projectedPercent,
-    estimated: false,
-  };
+/** `opencode stats --json`: nur Kosten, OpenCode selbst kennt kein Limit. */
+export function parseOpenCodeStats(stdout) {
+  const raw = parseJson(stdout);
+  const cost = toNumber(raw?.cost);
+  if (cost === null) return null;
+  return reading({ spentUsd: cost, spentSinceMs: toMs(raw.range?.from) });
 }
 
-/**
- * Parses `opencode stats --json` (usage-only local spend/token history; no plan cap).
- */
-export function parseOpenCodeStatsJson(raw, now = Date.now()) {
-  if (!raw || typeof raw !== "object") {
-    return { provider: "opencode", shortLabel: "oc", state: "unreported", source: "local_stats", windows: [], usedPercent: null };
-  }
-  const cost = Number(raw.totalCost ?? raw.cost ?? raw.total_cost_usd);
+/** Eigene Werte aus `~/.local/state/herdr-usage/quotas/*.json` (Schema `v: 1`). */
+export function parseDropIn(text, now = Date.now()) {
+  const raw = parseJson(text);
+  if (raw?.v !== 1 || typeof raw.provider !== "string" || !raw.provider) return null;
+  const id = raw.provider.toLowerCase().slice(0, 24);
+  if (PROVIDERS.some((p) => p.id === id)) return null;
+  const win = makeWindow({
+    id: "dropin",
+    label: String(raw.window || "Limit").slice(0, 12),
+    usedPercent: raw.usedPercent ?? raw.used_percent,
+    resetsAt: raw.resetsAt ?? raw.resets_at,
+    windowMs: null,
+  });
+  const remainingUsd = toNumber(raw.remainingUsd ?? raw.remaining_usd);
+  if (!win && remainingUsd === null) return null;
   return {
-    provider: "opencode",
-    shortLabel: "oc",
-    state: Number.isFinite(cost) ? "fresh" : "unreported",
-    source: "local_stats",
-    measuredAt: now,
-    windows: [],
-    usedPercent: null,
-    spentUsd: Number.isFinite(cost) ? cost : null,
-    remainingUsd: null,
-    estimated: false,
-  };
-}
-
-/**
- * Cursor Individual has no safe official quota API (cookie scraping is forbidden).
- * Only Team Admin API readings may populate values.
- */
-export function cursorIndividualUnreported() {
-  return {
-    provider: "cursor",
-    shortLabel: "cursor",
-    state: "unreported",
-    source: "none",
-    measuredAt: null,
-    windows: [],
-    usedPercent: null,
-    remainingUsd: null,
-    estimated: false,
-    note: "No official per-user quota endpoint (cookie scraping disabled).",
-  };
-}
-
-/**
- * Parses drop-in quota files (`~/.local/state/herdr-usage/quotas/*.json`, schema `v: 1`).
- */
-export function parseDropInQuota(raw, now = Date.now()) {
-  if (!raw || typeof raw !== "object" || raw.v !== 1 || !raw.provider) return null;
-  const pct = Number(raw.usedPercent ?? raw.used_percent);
-  const remainingUsd = Number(raw.remainingUsd ?? raw.remaining_usd);
-  const hasPct = Number.isFinite(pct);
-  const hasUsd = Number.isFinite(remainingUsd);
-  if (!hasPct && !hasUsd) return null;
-  return {
-    provider: String(raw.provider).toLowerCase(),
-    shortLabel: String(raw.shortLabel || raw.provider).toLowerCase().slice(0, 8),
-    state: "fresh",
-    source: "dropin",
-    measuredAt: parseResetMs(raw.measuredAt ?? raw.at) ?? now,
-    windows: hasPct
-      ? [
-          {
-            id: "dropin",
-            label: String(raw.window || "limit"),
-            usedPercent: Math.max(0, Math.min(100, pct)),
-            resetsAtMs: parseResetMs(raw.resetsAt ?? raw.resets_at),
-            projectedPercent: null,
-          },
-        ]
-      : [],
-    usedPercent: hasPct ? Math.max(0, Math.min(100, pct)) : null,
-    remainingUsd: hasUsd ? remainingUsd : null,
+    ...reading({ windows: win ? [win] : [] }),
+    id,
+    name: planName(raw.shortLabel || raw.provider),
+    apps: [id],
+    remainingUsd,
     estimated: Boolean(raw.estimated),
+    measuredAt: toMs(raw.measuredAt ?? raw.at) ?? now,
   };
+}
+
+function parseJson(text) {
+  try {
+    const value = JSON.parse(String(text ?? "").trim());
+    return value && typeof value === "object" ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Deutet das Ergebnis eines Aufrufs. `kind`: "ok" mit `reading`, "missing" (Programm
+ * nicht installiert), "signed_out" oder "failed". Ausgaben der Programme werden nie
+ * weitergereicht, sie können Kontodaten enthalten.
+ */
+export function readResult(provider, result) {
+  if (result?.code === MISSING_CODE) return { kind: "missing" };
+  const parsed = provider.parse(result?.stdout);
+  if (parsed) return { kind: parsed.signedOut ? "signed_out" : "ok", reason: parsed.reason, reading: parsed };
+  const output = `${result?.stdout ?? ""}\n${result?.stderr ?? ""}`;
+  if (/not (logged|signed) in|(log|sign) ?in (to|first|required)|please (log|sign) ?in|unauthenticated|unauthorized/i.test(output)) {
+    return { kind: "signed_out", reason: SIGNED_OUT };
+  }
+  return { kind: "failed", reason: "Could not read usage" };
 }

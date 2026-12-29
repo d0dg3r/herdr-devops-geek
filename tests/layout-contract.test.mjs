@@ -138,7 +138,7 @@ describe("devops-geek layout contract", () => {
     assert.equal(panelBody.active, "hw-files");
     assert.deepEqual(
       panelBody.children.map((child) => child.id),
-      ["hw-files", "hw-changes", "search", "viewer", "forge"],
+      ["hw-files", "hw-changes", "search", "viewer", "forge", "usage"],
     );
 
     const files = byId.get("hw-files");
@@ -152,6 +152,7 @@ describe("devops-geek layout contract", () => {
     assert.equal(search?.content?.mod, "hw-search");
     assert.equal(viewer?.content?.mod, "hw-viewer");
     assert.equal(forge?.content?.mod, "hw-forge");
+    assert.equal(byId.get("usage")?.content?.mod, "hw-quota");
 
     for (const [id, mod] of [
       ["quota-poller", "hw-quota"],
@@ -161,7 +162,9 @@ describe("devops-geek layout contract", () => {
       const node = byId.get(id);
       assert.equal(node?.type, "block");
       assert.deepEqual(node?.size, { px: 0 });
-      assert.equal(node?.hidden, true);
+      // Herdr startet eine Kopie erst, wenn ihr Block einmal sichtbar war: Mit `hidden`
+      // liefe die Abfrage nie, Höhe 0 blendet sie genauso aus.
+      assert.equal(node?.hidden, id === "quota-poller" ? undefined : true);
       assert.equal(node?.content?.mod, mod);
       assert.deepEqual(node?.content?.props, { headless: true });
     }

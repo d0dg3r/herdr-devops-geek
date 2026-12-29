@@ -285,8 +285,8 @@
     },
     "quota_indicator": {
       "kind": "switch",
-      "label": "Quota indicator",
-      "description": "Show the compact agent quota and budget chip in the status bar.",
+      "label": "Usage indicator",
+      "description": "Show the usage of one agent in the status bar.",
       "default": true
     }
   },
@@ -395,7 +395,7 @@
               "id": "panel-bar",
               "type": "block",
               "size": {
-                "px": 212
+                "px": 244
               },
               "window_drag": true,
               "content": {
@@ -522,6 +522,13 @@
                           "content": {
                             "mod": "hw-forge"
                           }
+                        },
+                        {
+                          "id": "usage",
+                          "type": "block",
+                          "content": {
+                            "mod": "hw-quota"
+                          }
                         }
                       ]
                     }
@@ -563,7 +570,6 @@
           "size": {
             "px": 0
           },
-          "hidden": true,
           "content": {
             "mod": "hw-quota",
             "props": {

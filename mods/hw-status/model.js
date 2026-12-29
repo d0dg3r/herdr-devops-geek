@@ -19,21 +19,38 @@ export function isQuotaIndicatorEnabled(options) {
   return options?.quota_indicator !== false;
 }
 
-export function resolveQuotaChip(summary, options) {
+const USAGE_WARNING_PERCENT = 75;
+const USAGE_CRITICAL_PERCENT = 90;
+const USAGE_STALE_MS = 6 * 60 * 60 * 1000;
+
+/** Höchstes laufendes Limit eines Agenten; zurückgesetzte Zeiträume zählen nicht mehr. */
+function highestUsage(provider, now) {
+  const windows = Array.isArray(provider?.windows) ? provider.windows : [];
+  const values = windows
+    .filter((w) => Number.isFinite(w?.usedPercent) && !(Number.isFinite(w.resetsAtMs) && w.resetsAtMs <= now))
+    .map((w) => w.usedPercent);
+  return values.length > 0 ? Math.max(...values) : null;
+}
+
+/**
+ * Ein Agent für die Status Bar: ab 75 % der kritischste, sonst der im fokussierten
+ * Terminal, sonst der mit dem höchsten Wert.
+ */
+export function resolveQuotaChip(summary, options, { activeApp = null, now = Date.now() } = {}) {
   if (!isQuotaIndicatorEnabled(options)) return null;
-  const chip = summary?.chip;
-  if (!chip || typeof chip.text !== "string" || !chip.text) {
-    return {
-      text: "Quotas",
-      severity: "ok",
-      stale: false,
-      placeholder: true,
-    };
-  }
+  const list = (Array.isArray(summary?.providers) ? summary.providers : [])
+    .map((provider) => ({ provider, percent: highestUsage(provider, now) }))
+    .filter((entry) => entry.percent !== null)
+    .sort((a, b) => b.percent - a.percent);
+  if (list.length === 0) return { text: "Usage", severity: "ok", stale: false, placeholder: true };
+
+  const active = activeApp ? list.find((entry) => entry.provider.apps?.includes(activeApp)) : null;
+  const { provider, percent } = list[0].percent >= USAGE_WARNING_PERCENT ? list[0] : (active ?? list[0]);
+  const shown = percent > 0 && percent < 1 ? "<1" : percent < 100 ? Math.min(99, Math.round(percent)) : 100;
   return {
-    text: chip.text,
-    severity: chip.severity || "ok",
-    stale: Boolean(chip.stale),
+    text: `${provider.name} ${shown} %`,
+    severity: percent >= USAGE_CRITICAL_PERCENT ? "critical" : percent >= USAGE_WARNING_PERCENT ? "warning" : "ok",
+    stale: Number.isFinite(provider.measuredAt) && now - provider.measuredAt >= USAGE_STALE_MS,
     placeholder: false,
   };
 }

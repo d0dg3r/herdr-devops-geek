@@ -32,15 +32,16 @@
   - **Auto-Follow & Caching**: Follows the active space immediately with stale-while-revalidate caching.
 - **Fast File Browser & Repo Search (`hw-files`, `hw-search`)**
   - Auto-following file browser with 60 s directory LRU cache and fast `rg` / `git grep` search across local and remote machines.
-- **Agent Quotas & Budgets (`hw-quota`)**
-  - Tracks ToS-safe local CLI/drop-in quota readings with threshold colors and status-bar chip (`Alt+Shift+Y`).
+- **Agent Usage (`hw-quota`)**
+  - A **Usage** tab in the right panel (`Alt+Shift+Y`) shows how much of each limit Claude, Grok, and Antigravity have used and when it resets, plus what OpenCode has spent. It warns by color from 75 % and tells you when a limit will run out early.
+  - Asks each agent's own official command every 5 minutes while the window is visible, on this computer first, then on connected machines. It never reads sign-in data. Switch agents off with the gear in the tab.
 - **Session Resume (`hw-sessions`)**
   - Indexes active agent sessions and offers clean recovery after restarts (`Alt+Shift+R`).
 - **Terminal Copy & Paste (`hw-terminal`)**
   - Right-click menu with copy, paste, select all, find, and the pane actions.
   - Middle-click pastes the selection of the computer you sit at, even into agents on another machine that take the mouse themselves (through `bin/wl-paste`, linked to `~/.local/bin`; needs `wl-clipboard`).
 - **Status Bar & Panel Switcher (`hw-status`, `hw-panel-bar`)**
-  - Shows active machine/branch, quota chip, unread Forge count, and attention cycling (`Ctrl+Shift+J`), plus a dedicated quit button (`⏻`) in the sidebar footer.
+  - Shows active machine/branch, agent usage, unread Forge count, and attention cycling (`Ctrl+Shift+J`), plus a dedicated quit button (`⏻`) in the sidebar footer.
   - One panel switcher at the right end of the tab row opens, switches, and closes the side panel tools; its icons stay in place whether the panel is open or not.
 
 ## Quickstart
@@ -110,7 +111,7 @@ Defined in [`keys/devops-geek.json`](keys/devops-geek.json) under `layout:devops
 | `Alt+Shift+U` | Toggle Machine View / Unified Repo View |
 | `Alt+Shift+F` | Toggle & focus repository search (`hw-search`) |
 | `Alt+Shift+G` | Open Forge inbox (`hw-forge`) |
-| `Alt+Shift+Y` | Toggle Agent Quotas overlay (`hw-quota`) |
+| `Alt+Shift+Y` | Toggle the Usage tab (`hw-quota`) |
 | `Alt+Shift+R` | Open Session Resume overlay (`hw-sessions`) |
 | `Ctrl+Shift+J` | Cycle to next agent needing attention |
 | `Alt+Shift+Q` | Write a prompt for the prompt queue (`hw-queue` dialog) |
@@ -133,7 +134,7 @@ herdr-devops-geek/
 │   ├── hw-forge/          # GitHub & Forgejo PRs/Issues/Notifications + fork aggregation
 │   ├── hw-files/          # Auto-following remote/local file browser with LRU cache
 │   ├── hw-search/         # ripgrep / git grep panel
-│   ├── hw-quota/          # Quota & budget tracker overlay
+│   ├── hw-quota/          # Agent usage tab & poller
 │   ├── hw-sessions/       # Session recovery index & overlay
 │   ├── hw-panel-bar/      # Side panel switcher in the tab row
 │   ├── hw-queue/          # Local floating prompt queue drawer with hc auto-dispatch

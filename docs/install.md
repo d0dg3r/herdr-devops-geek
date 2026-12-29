@@ -107,6 +107,10 @@ On Linux this also links `bin/wl-paste` into `~/.local/bin`. It steps in only wh
 - **Forgejo on Linux:** the Forge panel shows the `secret-tool` command that stores your token in the keyring.
 - **Forgejo on macOS:** the macOS keychain is not supported. Choose an environment variable in the Forge panel and start `herdr-app` from a terminal where it is set; apps opened from Finder or the Dock don't see it.
 
+## Agent usage
+
+The **Usage** tab needs no setup: it shows every agent that is installed and signed in on this computer or a connected machine. It runs these commands every 5 minutes: `claude` (a usage request, no message), `grok usage`, `agy usage`, and `opencode stats`. To stop asking an agent, switch it off with the gear in the tab.
+
 ## Remote machines
 
 Machines you connect to need herdr-core, which the app can set up, plus `git`. Repo search there uses that machine's `ripgrep`.
@@ -143,4 +147,5 @@ Run `--unlink` before you delete the folder.
 | `jq` missing | Install it and run `link.sh` again; the shortcuts were not added |
 | Embedded browser does not start | `node --version` (20+); is Chromium or Chrome installed? |
 | No GitHub data | `gh auth status` |
+| An agent is missing in the Usage tab | Is it installed there, and switched on under the gear? "Not signed in" means: sign in with the agent itself |
 | Middle-click pastes nothing | `type -a wl-paste` must list `~/.local/bin/wl-paste` first; then restart the agent |

@@ -141,35 +141,45 @@ describe("hw-status pickNextAttentionAgent", () => {
 });
 
 describe("hw-status resolveQuotaChip", () => {
-  it("returns a fallback Quotas chip when indicator is enabled and no collector data is present", () => {
-    const expected = { text: "Quotas", severity: "ok", stale: false, placeholder: true };
+  const now = 1_000_000_000;
+  const agent = (id, name, ...percents) => ({
+    id,
+    name,
+    apps: id === "claude" ? ["claude-code"] : [id],
+    measuredAt: now,
+    windows: percents.map((usedPercent) => ({ usedPercent, resetsAtMs: now + 1000 })),
+  });
+
+  it("falls back to a plain Usage chip without readings", () => {
+    const expected = { text: "Usage", severity: "ok", stale: false, placeholder: true };
     assert.deepEqual(resolveQuotaChip(null, {}), expected);
-    assert.deepEqual(resolveQuotaChip({}, { quota_indicator: true }), expected);
-    assert.deepEqual(resolveQuotaChip({ chip: { text: "" } }, undefined), expected);
+    assert.deepEqual(resolveQuotaChip({ providers: [agent("opencode", "OpenCode")] }, undefined), expected);
   });
 
-  it("passes through live quota chip data when summary.chip.text is present", () => {
-    assert.deepEqual(
-      resolveQuotaChip(
-        { chip: { text: "Claude 82%", severity: "warning", stale: true } },
-        {},
-      ),
-      { text: "Claude 82%", severity: "warning", stale: true, placeholder: false },
-    );
-    assert.deepEqual(
-      resolveQuotaChip({ chip: { text: "Claude 12%" } }, { quota_indicator: true }),
-      { text: "Claude 12%", severity: "ok", stale: false, placeholder: false },
-    );
+  it("shows the focused agent below 75 %, else the highest one", () => {
+    const summary = { providers: [agent("claude", "Claude", 19.3, 21.8), agent("grok", "Grok", 23.5)] };
+    const text = (activeApp) => resolveQuotaChip(summary, {}, { activeApp, now }).text;
+    assert.equal(text("claude-code"), "Claude 22 %");
+    assert.equal(text(null), "Grok 24 %");
+    assert.equal(text("opencode"), "Grok 24 %");
   });
 
-  it("returns null when quota_indicator is explicitly false even with live data", () => {
-    assert.equal(
-      resolveQuotaChip(
-        { chip: { text: "Claude 95%", severity: "critical", stale: false } },
-        { quota_indicator: false },
-      ),
-      null,
-    );
-    assert.equal(resolveQuotaChip(null, { quota_indicator: false }), null);
+  it("shows the most critical agent from 75 % on, whatever has the focus", () => {
+    const summary = { providers: [agent("claude", "Claude", 10), agent("grok", "Grok", 80), agent("agy", "Antigravity", 92)] };
+    const chip = resolveQuotaChip(summary, {}, { activeApp: "claude-code", now });
+    assert.equal(chip.text, "Antigravity 92 %");
+    assert.equal(chip.severity, "critical");
+  });
+
+  it("ignores limits that were reset since and dims old readings", () => {
+    const old = agent("grok", "Grok", 95);
+    old.windows[0].resetsAtMs = now - 1;
+    assert.equal(resolveQuotaChip({ providers: [old] }, {}, { now }).placeholder, true);
+    const stale = { ...agent("grok", "Grok", 20), measuredAt: now - 7 * 60 * 60 * 1000 };
+    assert.equal(resolveQuotaChip({ providers: [stale] }, {}, { now }).stale, true);
+  });
+
+  it("returns null when quota_indicator is explicitly false", () => {
+    assert.equal(resolveQuotaChip({ providers: [agent("grok", "Grok", 95)] }, { quota_indicator: false }, { now }), null);
   });
 });

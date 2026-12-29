@@ -13,7 +13,7 @@ import {
   parseTogglePanelCommand,
 } from "../mods/hw-panel-bar/model.js";
 
-const OWN = ["hw-files", "hw-changes", "search", "viewer", "forge", "show", "review"];
+const OWN = ["hw-files", "hw-changes", "search", "viewer", "forge", "usage", "show", "review"];
 
 describe("hw-panel-bar workspace.panels registration", () => {
   it("defines active side panel entries including viewer, forge, and hub views", () => {
@@ -124,6 +124,7 @@ describe("hw-panel-bar layout inspection", () => {
         { id: "search", hub: false, available: false },
         { id: "viewer", hub: false, available: false },
         { id: "forge", hub: false, available: false },
+        { id: "usage", hub: false, available: false },
         { id: "show", hub: true, available: false },
         { id: "review", hub: true, available: false },
       ],
@@ -153,7 +154,7 @@ describe("hw-panel-bar command generation", () => {
     // Die Tastenbelegung (`toggle:files`) bleibt stabil, obwohl die Knoten anders heißen.
     assert.equal(parseTogglePanelCommand("toggle:files"), "hw-files");
     assert.equal(parseTogglePanelCommand("toggle:changes"), "hw-changes");
-    for (const id of ["search", "viewer", "forge", "show", "review"]) {
+    for (const id of ["search", "viewer", "forge", "usage", "show", "review"]) {
       assert.equal(parseTogglePanelCommand(`toggle:${id}`), id);
     }
     assert.equal(parseTogglePanelCommand("toggle:unknown"), null);
