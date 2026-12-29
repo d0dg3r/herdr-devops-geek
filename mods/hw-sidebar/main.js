@@ -55,6 +55,7 @@ import {
   resolveMachinePillClick,
   resolveUnifiedRepoClick,
   shouldShowTreePills,
+  unifiedRepoPrint,
 } from "./unified.js";
 import {
   DISCOVERY_CACHE_KEY,
@@ -2081,20 +2082,13 @@ export default class HwSidebar extends View {
     );
   }
 
-  /** Tree rows of the repo view, without agents. The print includes what a click would run. */
+  /** Tree rows of the repo view, without agents. */
   renderUnifiedRepos(t, key, repos, now, opts) {
     return this.renderRowBlocks(
       t,
       `unified:${key}`,
       repos,
-      (repo) =>
-        JSON.stringify([
-          repo.key, repo.name, repo.path, repo.hasWorktrees, repo.hasOpenSpace, repo.status,
-          repo.agents?.length > 0, resolveUnifiedRepoClick(repo),
-          shouldShowTreePills(repo)
-            ? (repo.pills ?? []).map((pill) => [pill.machineKey, pill.isOpen, pill.color, resolveMachinePillClick(pill)])
-            : null,
-        ]),
+      unifiedRepoPrint,
       (rowTheme, repo) => this.renderUnifiedRepoRow(rowTheme, repo, now, { ...opts, showAgents: false }),
     );
   }
@@ -3407,7 +3401,9 @@ export default class HwSidebar extends View {
     const aktivAllIds = host === null ? null : allSpaces.map((space) => space.id);
     const markMode = opts.space_marks === "color" ? "color" : "letter";
     const embedAgents = opts.agents !== "list";
-    const agentsBySpace = embedAgents
+    const sidebarView = shared(SIDEBAR_VIEW_KEY) === "repos" ? "repos" : "machines";
+    const repoView = sidebarView === "repos" && !narrow;
+    const agentsBySpace = embedAgents && !repoView
       ? buildSpaceAgentsMap({
           agents: hostAgents,
           terminals: allTerminals,
@@ -3419,14 +3415,13 @@ export default class HwSidebar extends View {
 
     const machineColors = shared(MACHINE_COLORS_KEY) ?? {};
     const colorsEnabled = isMachineColorsEnabled(opts);
-    const sidebarView = shared(SIDEBAR_VIEW_KEY) === "repos" ? "repos" : "machines";
 
     const allPanes = panes();
     const nameFilter = narrow ? "" : this.nameFilter;
     const filtering = parseNameFilter(nameFilter).length > 0;
     let children;
     this.blocks.begin();
-    if (sidebarView === "repos" && !narrow) {
+    if (repoView) {
       if (cx) this.ensureManualRemotes(allSpaces, allAgents, allPanes, cx);
       const aktivOrder = embedAgents ? this.readAktivOrder() : null;
       const fullView = buildUnifiedRepoView({

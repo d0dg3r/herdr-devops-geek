@@ -157,6 +157,11 @@ function resolveFolderNameById(folderId, spaceFolders) {
 // render would cost most of the 50 ms after which Herdr aborts a render ("interrupted").
 const scanIndexCache = new WeakMap();
 const scanEntryCache = new WeakMap();
+// The sidebar and the agent order may ask for different colors, so more than one variant is kept.
+const SCAN_VARIANTS = 4;
+// Finished repos without an open Space, by their first scan item, and what their rows show.
+const closedRepoCache = new WeakMap();
+const repoPrintCache = new WeakMap();
 
 function scanIndex(repos) {
   let index = scanIndexCache.get(repos);
@@ -170,8 +175,9 @@ function scanIndex(repos) {
 /** Closed-repo entries of one Discovery Root. The result is shared: never mutate it. */
 function scanEntries(repos, root, machineColor) {
   const signature = JSON.stringify([root.folderId, root.machine, root.path, root.ignored ?? [], machineColor]);
-  const cached = scanEntryCache.get(repos);
-  if (cached?.signature === signature) return cached.entries;
+  let variants = scanEntryCache.get(repos);
+  if (!variants) scanEntryCache.set(repos, (variants = new Map()));
+  if (variants.has(signature)) return variants.get(signature);
   const ignoredSet = new Set(root.ignored ?? []);
   const machineKey = normalizeMachineKey(root.machine);
   const entries = [];
@@ -199,8 +205,22 @@ function scanEntries(repos, root, machineColor) {
       },
     });
   }
-  scanEntryCache.set(repos, { signature, entries });
+  if (variants.size >= SCAN_VARIANTS) variants.clear();
+  variants.set(signature, entries);
   return entries;
+}
+
+/** The repo finished in an earlier render, if it is closed and made of the same scan items. */
+function cachedClosedRepo(entry) {
+  const repo = closedRepoCache.get(entry.items[0]);
+  const same =
+    repo &&
+    repo.name === entry.name &&
+    repo.folderName === entry.folderName &&
+    repo.subfolderName === entry.subfolderName &&
+    repo.items.length === entry.items.length &&
+    repo.items.every((item, i) => item === entry.items[i]);
+  return same ? repo : null;
 }
 
 /**
@@ -400,6 +420,8 @@ export function buildUnifiedRepoView({
 
   // Build pills & sort items/agents per Unified Repo
   const repos = [...unifiedMap.values()].map((entry) => {
+    const cached = cachedClosedRepo(entry);
+    if (cached) return cached;
     const pillMap = new Map();
     for (const item of entry.items) {
       const existing = pillMap.get(item.machineKey);
@@ -442,13 +464,16 @@ export function buildUnifiedRepoView({
       return String(a.agent.address).localeCompare(String(b.agent.address));
     });
 
-    return {
+    const repo = {
       ...entry,
       pills,
       agents: sortedAgents,
       hasOpenSpace: entry.items.some((item) => item.kind === "space"),
       hasWorktrees: entry.items.some((item) => item.isWorktree),
     };
+    // Shared between renders from here on: never mutate it.
+    if (!repo.hasOpenSpace) closedRepoCache.set(entry.items[0], repo);
+    return repo;
   });
 
   // Group into optically merged folders (case-insensitive folder name)
@@ -688,6 +713,22 @@ export function resolveMachinePillClick(pill) {
     command: "space.new",
     args: { folder: pill.targetFolder, machine: pill.machine ?? "" },
   };
+}
+
+/** Names everything a tree row shows and what its clicks run. Closed repos keep their print. */
+export function unifiedRepoPrint(repo) {
+  let print = repoPrintCache.get(repo);
+  if (print === undefined) {
+    print = JSON.stringify([
+      repo.key, repo.name, repo.path, repo.hasWorktrees, repo.hasOpenSpace, repo.status,
+      repo.agents?.length > 0, resolveUnifiedRepoClick(repo),
+      shouldShowTreePills(repo)
+        ? (repo.pills ?? []).map((pill) => [pill.machineKey, pill.isOpen, pill.color, resolveMachinePillClick(pill)])
+        : null,
+    ]);
+    repoPrintCache.set(repo, print);
+  }
+  return print;
 }
 
 export function computeUnifiedAgentOrder(view) {

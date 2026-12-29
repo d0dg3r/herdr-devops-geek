@@ -8,6 +8,7 @@ import {
   resolveMachinePillClick,
   resolveUnifiedRepoClick,
   shouldShowTreePills,
+  unifiedRepoPrint,
 } from "../mods/hw-sidebar/unified.js";
 
 describe("hw-sidebar unified URL normalization", () => {
@@ -259,6 +260,27 @@ describe("cached scan results", () => {
     const colored = buildUnifiedRepoView({ ...input, machineColors: { local: "#123456" } });
     const closed = colored.folders[0].repos.find((repo) => repo.name === "closed");
     assert.equal(closed.pills[0].color, "#123456");
+  });
+
+  it("keeps closed repos and their prints between renders, and rebuilds them once they change", () => {
+    const repoOf = (view, name) => view.folders[0].repos.find((repo) => repo.name === name);
+    const first = repoOf(buildUnifiedRepoView(input), "closed");
+    assert.equal(repoOf(buildUnifiedRepoView(input), "closed"), first);
+
+    // The agent order asks without colors in between; that must not evict the sidebar's variant.
+    const colors = { ...input, machineColors: { local: "#123456" } };
+    const colored = repoOf(buildUnifiedRepoView(colors), "closed");
+    buildUnifiedRepoView({ ...input, openOnly: true });
+    assert.equal(repoOf(buildUnifiedRepoView(colors), "closed"), colored);
+
+    const spaces = [...input.spaces, { id: "s2", name: "closed", folder: "/w/a/closed", machine: null }];
+    const opened = repoOf(buildUnifiedRepoView({ ...input, spaces }), "closed");
+    assert.equal(opened.hasOpenSpace, true);
+    assert.notEqual(unifiedRepoPrint(opened), unifiedRepoPrint(first));
+
+    const renamed = { root: [{ id: "f1", name: "Other", spaces: [] }], projects: {} };
+    const moved = buildUnifiedRepoView({ ...input, spaces: [], spaceFolders: renamed });
+    assert.equal(moved.folders[0].name, "Other");
   });
 
   it("keeps the agent order when closed repos are left out", () => {
