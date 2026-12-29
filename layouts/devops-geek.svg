@@ -4,9 +4,9 @@
   <rect width="320" height="200" rx="10" fill="none" stroke="#262a33" stroke-width="1"/>
 
   <!-- Sidebar top -->
-  <rect x="10" y="10" width="30" height="7" rx="2.5" fill="#d9dde6" opacity="0.72"/>
-  <rect x="52" y="9" width="11" height="9" rx="2.5" fill="#232730"/>
-  <rect x="54.5" y="11" width="2.5" height="5" rx="0.8" fill="#9aa4b5"/>
+  <rect x="25" y="10" width="30" height="7" rx="2.5" fill="#d9dde6" opacity="0.72"/>
+  <rect x="10" y="9" width="11" height="9" rx="2.5" fill="#232730"/>
+  <rect x="12.5" y="11" width="2.5" height="5" rx="0.8" fill="#9aa4b5"/>
 
   <!-- Sidebar spaces (letter marks + folders + agents) -->
   <g font-family="Geist, system-ui, sans-serif" font-size="4.6" font-weight="600">
