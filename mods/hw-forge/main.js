@@ -21,6 +21,7 @@ import {
   FORGE_MODE_KEY,
   FORGE_OPEN_KEY,
   FORGE_REPO_UNREAD_KEY,
+  FORGE_RETRY_MS,
   FORGE_SUMMARY_KEY,
   FORGE_UNREAD_KEY,
   FORGE_VIEWER_OPEN_KEY,
@@ -29,6 +30,7 @@ import {
   REPO_INFO_TTL_MS,
   REPO_ITEM_LIMIT,
   REPO_POLL_MS,
+  SUMMARY_FRESH_MS,
   appendUpstreamTarget,
   buildSpaceForgeSummary,
   checkCacheSizeWithinLimit,
@@ -39,9 +41,11 @@ import {
   formatReferenceText,
   isCacheFresh,
   mergeForkItems,
+  mergeSpaceSummaries,
   parseForgesConfig,
   parseGitRemoteParts,
   parseGitRemotesOutput,
+  previousNotifications,
   resolveGitRepoTargets,
   selectActiveRemote,
   upsertForgeConfig,
@@ -160,6 +164,7 @@ export default class HwForge extends View {
     this.activeSpaceId = null;
     this.lastOpenNonce = null;
     this.summaryPolling = false;
+    this.forgeRetryAt = new Map();
     this.unmatchedHost = null;
     this.showAddForge = false;
     this.addProvider = "forgejo";
@@ -174,7 +179,7 @@ export default class HwForge extends View {
     if (checking()) return;
     if (this.headless) {
       this.listenCommands(cx);
-      this.pollAllActiveSummary(cx);
+      cx.timer.after(0, (timerCx) => this.pollAllActiveSummary(timerCx));
       cx.timer.every(NOTIFICATION_POLL_MS, (timerCx) => {
         if (!this.alive || checking() || window()?.visible === false) return;
         this.pollAllActiveSummary(timerCx);
@@ -265,21 +270,28 @@ export default class HwForge extends View {
       });
     }
     const collected = [];
+    const last = shared(FORGE_SUMMARY_KEY);
     for (const forge of forges) {
+      if (this.headless && Date.now() < (this.forgeRetryAt.get(forge.id) ?? 0)) {
+        collected.push(...previousNotifications(last, forge.id));
+        continue;
+      }
       try {
         if (forge.provider === "github") {
           const cmd = buildGitHubNotificationsCommand({ host: forge.host });
           const res = await exec(cmd.command, cmd.args, { timeout: 15000 });
-          if (res.code === 0 && res.stdout) {
-            collected.push(...normalizeGitHubNotifications(JSON.parse(res.stdout), { forgeId: forge.id }));
-          }
+          if (res.code !== 0) throw new Error("GitHub request failed.");
+          collected.push(...normalizeGitHubNotifications(JSON.parse(res.stdout || "[]"), { forgeId: forge.id }));
         } else if (forge.provider === "forgejo") {
           const url = buildForgejoNotificationsUrl({ apiBase: forge.apiBase });
           const json = await this.forgejoRequest({ forge, url });
           collected.push(...normalizeForgejoNotifications(json, { forgeId: forge.id }));
         }
+        this.forgeRetryAt.delete(forge.id);
       } catch {
-        // Isolate per-forge errors cleanly.
+        // Ein stiller Forge stört die anderen nicht und setzt den Zähler nicht auf 0.
+        this.forgeRetryAt.set(forge.id, Date.now() + FORGE_RETRY_MS);
+        collected.push(...previousNotifications(last, forge.id));
       }
     }
     return collected;
@@ -463,7 +475,7 @@ export default class HwForge extends View {
     return { hydrated: hasAnyCache, allFresh };
   }
 
-  async fetchTargetItems(target, tabKind, machine, { force = false } = {}) {
+  async fetchTargetItems(target, tabKind, machine, { force = false, maxAge = REPO_FRESH_MS } = {}) {
     const scope = tabKind === "issues" ? "issues" : "prs";
     const key = forgeCacheKey({
       machine,
@@ -471,7 +483,7 @@ export default class HwForge extends View {
       fullName: target.fullName,
       scope,
     });
-    if (!force && isCacheFresh(this.cache[key], REPO_FRESH_MS)) {
+    if (!force && isCacheFresh(this.cache[key], maxAge)) {
       return this.cache[key].items ?? [];
     }
     let normalized = [];
@@ -564,9 +576,14 @@ export default class HwForge extends View {
         const allSpaces = spaces();
         const allAgents = agents();
         const agentSpaceIds = new Set(allAgents.map((a) => a?.space).filter(Boolean));
+        // Der Ordner, in dem der Agent gerade arbeitet; der des Space ist oft veraltet.
+        const paneCwd = new Map(panes().map((p) => [p?.pane, p?.cwd]));
+        const cwdOf = (space) =>
+          allAgents.filter((a) => a?.space === space.id).map((a) => paneCwd.get(a.pane)).find(Boolean) || space.folder;
         const activeSpaces = allSpaces
-          .filter((s) => s?.id && agentSpaceIds.has(s.id) && s.folder)
+          .filter((s) => s?.id && agentSpaceIds.has(s.id) && cwdOf(s))
           .slice(0, 10);
+        const slow = { maxAge: SUMMARY_FRESH_MS };
 
         const bySpace = {};
         for (const sp of activeSpaces) {
@@ -574,15 +591,15 @@ export default class HwForge extends View {
           const machine =
             typeof sp.machine === "string" && sp.machine.length > 0 ? sp.machine : null;
           try {
-            const { targets } = await this.resolveTargetsForContext({ cwd: sp.folder, machine });
+            const { targets } = await this.resolveTargetsForContext({ cwd: cwdOf(sp), machine });
             if (targets.length === 0) continue;
             const primaryTarget = targets.find((t) => t.role !== "upstream") ?? targets[0];
             const upstreamTarget = targets.find((t) => t.role === "upstream") ?? null;
             const [forkPrs, forkIssues, upstreamPrs, upstreamIssues] = await Promise.all([
-              this.fetchTargetItems(primaryTarget, "prs", machine).catch(() => []),
-              this.fetchTargetItems(primaryTarget, "issues", machine).catch(() => []),
-              upstreamTarget ? this.fetchTargetItems(upstreamTarget, "prs", machine).catch(() => []) : Promise.resolve([]),
-              upstreamTarget ? this.fetchTargetItems(upstreamTarget, "issues", machine).catch(() => []) : Promise.resolve([]),
+              this.fetchTargetItems(primaryTarget, "prs", machine, slow).catch(() => []),
+              this.fetchTargetItems(primaryTarget, "issues", machine, slow).catch(() => []),
+              upstreamTarget ? this.fetchTargetItems(upstreamTarget, "prs", machine, slow).catch(() => []) : Promise.resolve([]),
+              upstreamTarget ? this.fetchTargetItems(upstreamTarget, "issues", machine, slow).catch(() => []) : Promise.resolve([]),
             ]);
             bySpace[sp.id] = buildSpaceForgeSummary({
               targets,
@@ -597,7 +614,10 @@ export default class HwForge extends View {
         }
 
         if (!this.alive || checking()) return;
-        this.publishSummary(collectedNotifs, bySpace);
+        this.publishSummary(
+          collectedNotifs,
+          mergeSpaceSummaries(shared(FORGE_SUMMARY_KEY)?.bySpace, bySpace, allSpaces.map((s) => s?.id)),
+        );
         innerCx.notify();
       } finally {
         this.summaryPolling = false;

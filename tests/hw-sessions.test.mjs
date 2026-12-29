@@ -8,6 +8,7 @@ import {
   dismissSession,
   findRestorableSessions,
   needsLinuxLingerHint,
+  needsSave,
   parseOpenCodeSessionListJson,
   parseSessionIndex,
   pruneOldSessions,
@@ -36,36 +37,76 @@ describe("hw-sessions metadata index and 30-day cleanup", () => {
     assert.equal(idx.sessions[0].resumeConfidence, "exact");
   });
 
-  it("filters out live/OSC-7577-revived agents and holds offline remote machines untouched", () => {
-    const now = Date.now();
-    const idx = parseSessionIndex(
-      {
-        version: 1,
-        sessions: [
-          { id: "local::t1", machine: null, terminalAddress: "t1", agent: "claude", sessionId: "u1", cwd: "/a", lastSeenAt: now },
-          { id: "local::t2", machine: null, terminalAddress: "t2", agent: "grok", sessionId: "u2", cwd: "/b", lastSeenAt: now },
-          { id: "remote-b::t3", machine: "remote-b", terminalAddress: "t3", agent: "agy", cwd: "/c", lastSeenAt: now },
-          { id: "remote-a::t4", machine: "remote-a", terminalAddress: "t4", agent: "agent", sessionId: "c1", cwd: "/Users/alice/app", lastSeenAt: now },
-        ],
-      },
-      now,
-    );
+  const shell = (address, pid) => ({ address, pid, state: "live", program: { shell: true } });
+  const session = (address, extra = {}) => ({
+    id: `x::${address}`,
+    machine: null,
+    terminalAddress: address,
+    pid: 10,
+    agent: "claude",
+    lastSeenAt: Date.now(),
+    ...extra,
+  });
+  const restorable = (sessions, rest) =>
+    findRestorableSessions({ index: { sessions }, ...rest }).map((s) => s.terminalAddress);
 
-    const restorable = findRestorableSessions({
-      index: idx,
-      liveAgents: [{ address: "t1" }],
-      liveTerminals: [{ address: "t1", state: "live", program: { shell: false } }],
-      machines: [{ name: "remote-a", layout: "unavailable" }],
-    });
-
+  it("offers only sessions whose terminal came back with a new process", () => {
+    const sessions = ["lost", "quit", "closed", "running", "resumed"].map((a) => session(a));
     assert.deepEqual(
-      restorable.map((s) => s.id).sort(),
-      ["local::t2", "remote-b::t3"],
+      restorable(sessions, {
+        liveAgents: [{ address: "running" }],
+        liveTerminals: [
+          shell("lost", 99), // Absturz: gleiche Adresse, neue Shell
+          shell("quit", 10), // Agent selbst beendet, Shell läuft weiter
+          shell("running", 99),
+          { address: "resumed", pid: 99, state: "live", program: { shell: false } },
+        ],
+      }),
+      ["lost"],
     );
-    assert.equal(needsLinuxLingerHint(restorable), true);
+  });
 
-    const dismissed = dismissSession(idx, "local::t2");
-    assert.equal(dismissed.sessions.find((s) => s.id === "local::t2").dismissed, true);
+  it("leaves sessions alone that are dismissed, unknown, away or already running elsewhere", () => {
+    const sessions = [
+      session("a", { dismissed: true }),
+      session("b", { pid: null }),
+      session("box/c", { machine: "box" }),
+      session("d", { sessionId: "u1" }),
+    ];
+    const liveTerminals = [
+      ...["a", "b", "box/c", "d"].map((a) => shell(a, 99)),
+      { address: "z", pid: 5, state: "live", labels: { "hw.session": "u1" } },
+    ];
+    assert.deepEqual(restorable(sessions, { liveTerminals, machines: [{ name: "box", layout: "unavailable" }] }), []);
+    assert.deepEqual(restorable(sessions, { liveTerminals, machines: [{ name: "box", layout: "ready" }] }), ["box/c"]);
+    assert.equal(needsLinuxLingerHint([session("box/c", { machine: "box", cwd: "/home/a" })]), true);
+    assert.equal(dismissSession({ sessions }, "x::d").sessions.find((s) => s.id === "x::d").dismissed, true);
+  });
+
+  it("records the process and saves only when something lasting changed", () => {
+    const now = 1_000 * 60 * 60 * 1000;
+    const live = (title, pid, at) =>
+      recordLiveSessions(
+        { sessions: [] },
+        {
+          agents: [{ address: "t1", space: "s1", tab_name: "2", title, program: { key: "grok" } }],
+          terminals: [{ address: "t1", cwd: "/repo", pid }],
+          spaces: [{ id: "s1" }],
+          now: at,
+        },
+      );
+    const first = { ...live("Thinking", 10, now) };
+    assert.equal(first.sessions[0].pid, 10);
+    assert.equal(first.sessions[0].title, "Thinking");
+    const at = (index) => ({ ...index, sessions: index.sessions.map((s) => ({ ...s, startedAt: 0 })) });
+    assert.equal(needsSave(at(first), at(live("Running", 10, now + 15_000))), false);
+    assert.equal(needsSave(at(first), at(live("Thinking", 11, now + 15_000))), true);
+    assert.equal(needsSave(at(first), at(live("Thinking", 10, now + 60 * 60 * 1000))), true);
+  });
+
+  it("restores into the session's own space, on whichever machine it is", () => {
+    const cmd = buildRestoreCommand({ agent: "claude", title: "Fix", cwd: "/repo", machine: "box", spaceId: "box/s1" });
+    assert.deepEqual(cmd.args, { name: "Fix", argv: ["claude", "--continue"], folder: "/repo", space: "box/s1" });
   });
 
   it("builds native pre-assign, resume, and fresh fallback argv per CLI", () => {

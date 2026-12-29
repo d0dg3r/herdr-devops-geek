@@ -21,6 +21,8 @@ import {
   resolveGitRepoTargets,
   selectActiveRemote,
   upsertForgeConfig,
+  mergeSpaceSummaries,
+  previousNotifications,
 } from "../mods/hw-forge/model.js";
 import {
   FORGEJO_CAPABILITIES,
@@ -381,5 +383,18 @@ describe("hw-forge provider adapters (GitHub & Forgejo)", () => {
     assert.equal(formatCountPill("PRs", summary.prs), "PRs · 31+");
     assert.equal(formatCountPill("Issues", summary.issues), "Issues · 4");
     assert.equal(formatCountPill("Notif", { total: 0, capped: false }), "Notif");
+  });
+});
+
+describe("hw-forge background summary", () => {
+  it("keeps the numbers of spaces that still exist and drops the rest", () => {
+    assert.deepEqual(mergeSpaceSummaries({ a: 1, b: 2, gone: 3 }, { b: 9 }, ["a", "b"]), { a: 1, b: 9 });
+    assert.deepEqual(mergeSpaceSummaries(null, { b: 9 }, ["b"]), { b: 9 });
+  });
+
+  it("falls back to the last known notifications of one forge", () => {
+    const summary = { notifications: [{ id: 1, forgeId: "x" }, { id: 2, forgeId: "y" }] };
+    assert.deepEqual(previousNotifications(summary, "y"), [{ id: 2, forgeId: "y" }]);
+    assert.deepEqual(previousNotifications(undefined, "y"), []);
   });
 });

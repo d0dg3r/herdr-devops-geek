@@ -26,11 +26,14 @@ import {
   dismissSession,
   findRestorableSessions,
   needsLinuxLingerHint,
+  needsSave,
   parseSessionIndex,
   recordLiveSessions,
 } from "./model.js";
 import { RADIUS, SPACE, text } from "./style.js";
 
+const SYNC_MS = 15 * 1000;
+const DISMISS = "dismiss:";
 const INDEX_DIR = () => `${appHome()}/data/hw-sessions`;
 const INDEX_PATH = () => `${appHome()}/${SESSIONS_INDEX_REL_PATH}`;
 
@@ -49,7 +52,7 @@ export default class HwSessions extends View {
     this.loadIndex(cx);
     if (this.headless) {
       this.listenCommands(cx);
-      cx.timer.every(15000, (timerCx) => {
+      cx.timer.every(SYNC_MS, (timerCx) => {
         if (!this.alive || checking() || window()?.visible === false) return;
         this.syncAndPersist(timerCx);
       });
@@ -87,18 +90,14 @@ export default class HwSessions extends View {
 
   syncAndPersist(cx) {
     if (checking() || !this.alive || !this.loaded) return;
-    const prevJson = JSON.stringify(this.index);
-    this.index = recordLiveSessions(this.index, {
+    const next = recordLiveSessions(this.index, {
       agents: agents(),
       terminals: terminals(),
       spaces: spaces(),
     });
-    if (JSON.stringify(this.index) !== prevJson) {
-      this.dirty = true;
-      cx.spawn(async () => {
-        await this.saveIndex();
-      });
-    }
+    if (needsSave(this.index, next)) this.dirty = true;
+    this.index = next;
+    if (this.dirty) cx.spawn(() => this.saveIndex());
     this.publishRestorableCount();
   }
 
@@ -134,32 +133,32 @@ export default class HwSessions extends View {
             props: { overlayView: true },
           });
           innerCx.notify();
+        } else if (cmd.startsWith(DISMISS)) {
+          this.index = dismissSession(this.index, cmd.slice(DISMISS.length));
+          this.dirty = true;
+          await this.saveIndex();
+          this.publishRestorableCount();
         }
       }
     });
   }
 
+  /** Nur die versteckte Kopie schreibt die Datei, sonst überschriebe sie das Verwerfen wieder. */
   restoreOne(session, { fresh = false } = {}) {
     if (checking()) return;
     const cmd = buildRestoreCommand(session, { fresh });
     if (cmd) run(cmd.name, cmd.args);
-    this.index = dismissSession(this.index, session.id);
-    this.dirty = true;
-    this.saveIndex().catch(() => {});
+    this.dismissOne(session);
   }
 
   dismissOne(session) {
     if (checking()) return;
     this.index = dismissSession(this.index, session.id);
-    this.dirty = true;
-    this.saveIndex().catch(() => {});
+    run(`hw-sessions.${DISMISS}${session.id}`);
   }
 
-  render(cx) {
-    if (this.headless) {
-      if (this.loaded && !checking()) this.syncAndPersist(cx);
-      return div();
-    }
+  render() {
+    if (this.headless) return div();
 
     const t = theme();
     const restorable = findRestorableSessions({
@@ -292,7 +291,7 @@ export default class HwSessions extends View {
                           this.restoreOne(s);
                           evCx.notify();
                         })
-                        .child(s.resumeConfidence === "exact" ? "Resume" : "Mit --continue"),
+                        .child(s.resumeConfidence === "exact" ? "Resume" : "Continue last"),
                     )
                     .child(
                       div()

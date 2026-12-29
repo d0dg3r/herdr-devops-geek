@@ -583,7 +583,6 @@
           "size": {
             "px": 0
           },
-          "hidden": true,
           "content": {
             "mod": "hw-sessions",
             "props": {
@@ -610,7 +609,6 @@
           "size": {
             "px": 0
           },
-          "hidden": true,
           "content": {
             "mod": "hw-forge",
             "props": {

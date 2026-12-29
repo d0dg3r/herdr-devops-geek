@@ -43,6 +43,7 @@ export function parseSessionIndex(raw, now = Date.now()) {
       spaceId: item.spaceId ?? null,
       tabId: item.tabId ?? null,
       terminalAddress: item.terminalAddress ?? null,
+      pid: Number.isFinite(item.pid) ? item.pid : null,
       agent: normalizeAgentKey(item.agent),
       sessionId: typeof item.sessionId === "string" && item.sessionId ? item.sessionId : null,
       cwd: typeof item.cwd === "string" && item.cwd ? item.cwd : null,
@@ -58,6 +59,21 @@ export function parseSessionIndex(raw, now = Date.now()) {
 
 export function pruneOldSessions(index, now = Date.now()) {
   return parseSessionIndex(index, now);
+}
+
+/** Unbenannte Tabs heißen wie ihre Position; das sagt über die Sitzung nichts. */
+function givenTabName(name) {
+  return typeof name === "string" && !/^\d*$/.test(name.trim()) ? name.trim() : null;
+}
+
+/** `lastSeenAt` und Titel laufender Agenten ändern sich ständig; das allein lohnt kein Schreiben. */
+export function needsSave(previous, next) {
+  const hour = 60 * 60 * 1000;
+  const key = (index) =>
+    JSON.stringify(
+      index.sessions.map(({ title: _title, lastSeenAt, ...rest }) => [rest, Math.floor(lastSeenAt / hour)]),
+    );
+  return key(previous) !== key(next);
 }
 
 /**
@@ -95,10 +111,11 @@ export function recordLiveSessions(
       spaceId: agent.space ?? existing?.spaceId ?? null,
       tabId: agent.tab ?? existing?.tabId ?? null,
       terminalAddress: agent.address,
+      pid: Number.isFinite(term?.pid) ? term.pid : null,
       agent: agentKey,
       sessionId,
       cwd: term?.cwd ?? space?.folder ?? existing?.cwd ?? null,
-      title: String(agent.tab_name || agent.title || existing?.title || agentKey).slice(0, 120),
+      title: String(givenTabName(agent.tab_name) || agent.title || existing?.title || agentKey).slice(0, 120),
       startedAt: existing?.startedAt ?? now,
       lastSeenAt: now,
       resumeConfidence: sessionId ? "exact" : agentKey === "agy" ? "picker" : "cwd_only",
@@ -125,47 +142,31 @@ export function parseOpenCodeSessionListJson(raw) {
 }
 
 /**
- * Hard double-start & OSC-7577 guard + offline remote machine protection:
- * - Excludes dismissed entries.
- * - Excludes any session still running live (non-shell program) or already revived via OSC 7577.
- * - Holds sessions on offline/sleeping remote machines (`layout === "unavailable"`) untouched.
+ * Findet unterbrochene Sitzungen. Verliert der Core ein Terminal (Absturz, Neustart des
+ * Rechners, Abmelden), öffnet er unter derselben Adresse eine Shell mit neuer Prozessnummer.
+ * Hat der Nutzer den Agenten selbst beendet, ist die Nummer dieselbe oder das Terminal zu.
+ * Terminals getrennter Rechner sind nicht live, ihre Sitzungen bleiben also unangetastet.
  */
-export function findRestorableSessions({
-  index,
-  liveAgents = [],
-  liveTerminals = [],
-  machines = [],
-} = {}) {
+export function findRestorableSessions({ index, liveAgents = [], liveTerminals = [], machines = [] } = {}) {
   const parsed = parseSessionIndex(index);
-  const liveAgentAddrs = new Set((Array.isArray(liveAgents) ? liveAgents : []).map((a) => a?.address));
-  const liveSessionIds = new Set();
-  const liveNonShellAddrs = new Set();
-
-  for (const term of Array.isArray(liveTerminals) ? liveTerminals : []) {
-    if (!term?.address || term.state !== "live") continue;
-    if (term.labels?.["hw.session"]) liveSessionIds.add(term.labels["hw.session"]);
-    if (term.program && term.program.shell === false) {
-      liveNonShellAddrs.add(term.address);
-    }
-  }
-
-  const unavailableMachines = new Set(
-    (Array.isArray(machines) ? machines : [])
-      .filter((m) => m?.name && m.layout === "unavailable")
-      .map((m) => m.name),
+  const agentAddresses = new Set((Array.isArray(liveAgents) ? liveAgents : []).map((a) => a?.address));
+  const live = (Array.isArray(liveTerminals) ? liveTerminals : []).filter((t) => t?.address && t.state === "live");
+  const terminalByAddress = new Map(live.map((t) => [t.address, t]));
+  const liveSessionIds = new Set(live.map((t) => t.labels?.["hw.session"]).filter(Boolean));
+  const unavailable = new Set(
+    (Array.isArray(machines) ? machines : []).filter((m) => m?.name && m.layout === "unavailable").map((m) => m.name),
   );
 
   return parsed.sessions
     .filter((s) => {
-      if (s.dismissed) return false;
-      if (s.machine && unavailableMachines.has(s.machine)) return false;
-      if (s.terminalAddress && (liveAgentAddrs.has(s.terminalAddress) || liveNonShellAddrs.has(s.terminalAddress))) {
-        return false;
-      }
-      if (s.sessionId && liveSessionIds.has(s.sessionId)) return false;
-      return true;
+      if (s.dismissed || s.pid === null || unavailable.has(s.machine)) return false;
+      const term = terminalByAddress.get(s.terminalAddress);
+      if (!term || !Number.isFinite(term.pid) || term.pid === s.pid) return false;
+      // Schon wieder ein Programm darin, etwa vom Core selbst fortgesetzt (OSC 7577).
+      if (agentAddresses.has(s.terminalAddress) || term.program?.shell === false) return false;
+      return !(s.sessionId && liveSessionIds.has(s.sessionId));
     })
-    .sort((a, b) => b.lastSeenAt - a.lastSeenAt);
+    .sort((x, y) => y.lastSeenAt - x.lastSeenAt);
 }
 
 /**
@@ -223,7 +224,8 @@ export function buildRestoreCommand(session, { fresh = false } = {}) {
     argv,
   };
   if (session.cwd) args.folder = session.cwd;
-  if (session.spaceId && !session.machine) args.space = session.spaceId;
+  // Der Space bestimmt auch den Rechner; ohne ihn landete der Tab im gerade gezeigten.
+  if (session.spaceId) args.space = session.spaceId;
   return { name: "tab.new", args };
 }
 

@@ -158,13 +158,14 @@ describe("devops-geek layout contract", () => {
       ["quota-poller", "hw-quota"],
       ["sessions-tracker", "hw-sessions"],
       ["forge-poller", "hw-forge"],
+      ["terminal-paste", "hw-terminal"],
     ]) {
       const node = byId.get(id);
       assert.equal(node?.type, "block");
       assert.deepEqual(node?.size, { px: 0 });
       // Herdr startet eine Kopie erst, wenn ihr Block einmal sichtbar war: Mit `hidden`
       // liefe die Abfrage nie, Höhe 0 blendet sie genauso aus.
-      assert.equal(node?.hidden, id === "quota-poller" ? undefined : true);
+      assert.equal(node?.hidden, undefined);
       assert.equal(node?.content?.mod, mod);
       assert.deepEqual(node?.content?.props, { headless: true });
     }

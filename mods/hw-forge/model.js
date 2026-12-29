@@ -15,6 +15,10 @@ export const REPO_FRESH_MS = 60 * 1000;
 export const REPO_INFO_TTL_MS = 15 * 60 * 1000;
 export const DETAIL_TTL_MS = 120 * 1000;
 export const DETAIL_ERROR_TTL_MS = 30 * 1000;
+/** Hintergrundabfrage je Space: seltener als die Meldungen, sie kostet mehrere Anfragen. */
+export const SUMMARY_FRESH_MS = 10 * 60 * 1000;
+/** Pause für einen Forge, der gerade nicht antwortet (offline, gesperrter Schlüsselbund). */
+export const FORGE_RETRY_MS = 10 * 60 * 1000;
 export const NOTIFICATION_POLL_MS = 2 * 60 * 1000;
 export const MAX_CACHE_BYTES = 900 * 1024;
 
@@ -366,6 +370,19 @@ export function filterNotificationsForTargets(
 export function formatCountPill(baseLabel, { total = 0, capped = false } = {}) {
   if (!Number.isFinite(total) || total <= 0) return baseLabel;
   return `${baseLabel} · ${capped ? `${total}+` : total}`;
+}
+
+/** Letzte Zahlen noch vorhandener Spaces, überschrieben mit den neuen. */
+export function mergeSpaceSummaries(previous, next, spaceIds) {
+  const known = new Set(spaceIds);
+  const kept = Object.entries(previous && typeof previous === "object" ? previous : {}).filter(([id]) => known.has(id));
+  return { ...Object.fromEntries(kept), ...next };
+}
+
+/** Meldungen eines Forges, der nicht antwortet: die zuletzt bekannten, nicht keine. */
+export function previousNotifications(summary, forgeId) {
+  const list = Array.isArray(summary?.notifications) ? summary.notifications : [];
+  return list.filter((n) => n?.forgeId === forgeId);
 }
 
 export function buildSpaceForgeSummary({

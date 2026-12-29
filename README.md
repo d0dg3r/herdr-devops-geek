@@ -36,7 +36,7 @@
   - A **Usage** tab in the right panel (`Alt+Shift+Y`) shows how much of each limit Claude, Grok, and Antigravity have used and when it resets, plus what OpenCode has spent. It warns by color from 75 % and tells you when a limit will run out early.
   - Asks each agent's own official command every 5 minutes while the window is visible, on this computer first, then on connected machines. It never reads sign-in data. Switch agents off with the gear in the tab.
 - **Session Resume (`hw-sessions`)**
-  - Indexes active agent sessions and offers clean recovery after restarts (`Alt+Shift+R`).
+  - Remembers running agent sessions. After a crash or reboot the status bar shows **Restore**, and `Alt+Shift+R` lists what was interrupted. Agents you quit yourself are not listed.
 - **Terminal Copy & Paste (`hw-terminal`)**
   - Right-click menu with copy, paste, select all, find, and the pane actions.
   - Middle-click pastes the selection of the computer you sit at, even into agents on another machine that take the mouse themselves (through `bin/wl-paste`, linked to `~/.local/bin`; needs `wl-clipboard`).
