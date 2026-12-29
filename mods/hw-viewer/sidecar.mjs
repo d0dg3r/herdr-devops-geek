@@ -20,11 +20,18 @@ const IDLE_TIMEOUT_MS = 10 * 60 * 1000;
 const SIDECAR_VERSION = 4;
 
 function findChromium() {
-  for (const candidate of ["chromium", "google-chrome", "chromium-browser"]) {
+  for (const candidate of ["chromium", "google-chrome", "google-chrome-stable", "chromium-browser"]) {
     const res = spawnSync("which", [candidate], { encoding: "utf8" });
     if (res.status === 0 && res.stdout.trim()) return res.stdout.trim();
   }
-  return null;
+  if (process.platform !== "darwin") return null;
+  // macOS-Apps legen keinen Befehl im PATH an.
+  const apps = ["Chromium.app/Contents/MacOS/Chromium", "Google Chrome.app/Contents/MacOS/Google Chrome"];
+  return (
+    ["/Applications", path.join(os.homedir(), "Applications")]
+      .flatMap((dir) => apps.map((app) => path.join(dir, app)))
+      .find((file) => fs.existsSync(file)) ?? null
+  );
 }
 
 const chromePath = findChromium();

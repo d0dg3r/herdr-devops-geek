@@ -47,8 +47,16 @@
 
 ### Prerequisites
 
-- **Herdr** (`herdr-app` & `hc`) installed
-- `bash`, `jq`, and `node` (Node.js 20+)
+- **Herdr** (`herdr-app`)
+- `bash`, `git`, `jq`, `curl`, and `node` (Node.js 20+)
+
+| System | Status |
+| --- | --- |
+| Linux (x86_64, arm64) | Supported; developed and used here daily |
+| macOS (Apple silicon) | Installer, tests, and browser lookup checked; window not tried yet |
+| Windows | Not supported yet |
+
+**[Installation guide](docs/install.md)**: commands for Arch, Debian, Ubuntu, Fedora, and macOS, what to install on remote machines, and troubleshooting.
 
 ### Installation
 
@@ -83,10 +91,11 @@ To cleanly uninstall (removes only symlinks and key sections belonging to this r
 
 | Tool | Purpose |
 | --- | --- |
-| `chromium` / `google-chrome` | Interactive embedded browser & incognito tabs in `hw-viewer` |
+| Chromium or Google Chrome | Interactive embedded browser & incognito tabs in `hw-viewer` |
 | `pdftoppm` / `pdftotext` / `pdfinfo` (`poppler`) | PDF page rendering & text extraction in `hw-viewer` |
 | `gh` | GitHub PRs, Issues, Notifications, and repo metadata in `hw-forge` |
 | `secret-tool` (`libsecret`) | Keyring-backed Forgejo tokens without plaintext secrets |
+| `wl-clipboard` (Linux, Wayland) | Middle-click paste into agents via `hw-terminal` |
 | `rg` (`ripgrep`) | Fast repository search in `hw-search` (falls back to `git grep`) |
 
 ## Keyboard Shortcuts
@@ -134,7 +143,7 @@ herdr-devops-geek/
 │   ├── check.sh           # Quality gate (node --test + optional herdr-app check)
 │   └── hooks/pre-commit   # Optional pre-commit hook
 ├── tests/                 # Node unit & hygiene contract tests
-└── docs/                  # ADRs, research notes, and README assets
+└── docs/                  # Installation guide, ADRs, research notes, and README assets
 ```
 
 ## Development & Verification

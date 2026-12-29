@@ -35,7 +35,8 @@ describe("hw-terminal paste requests", () => {
   });
 });
 
-describe("bin/wl-paste", () => {
+// Linux only, like the command it stands in for; link.sh does not install it elsewhere.
+describe("bin/wl-paste", { skip: process.platform !== "linux" }, () => {
   /** A PATH with a stand-in hc and an original wl-paste; `answer` is what the window would send. */
   function sandbox(answer) {
     const dir = mkdtempSync(path.join(tmpdir(), "hw-paste-"));
@@ -47,7 +48,7 @@ describe("bin/wl-paste", () => {
     };
     script("wl-paste", 'printf "original %s" "$*"');
     if (answer !== null) writeFileSync(path.join(dir, "answer"), answer);
-    script("hc", `echo "$*" >> "${dir}/hc.log"
+    script("herdr-core", `echo "$*" >> "${dir}/hc.log"
 f="\${3#herdr.paste=}"
 [ -n "$f" ] && [ -e "${dir}/answer" ] && { sleep 0.1; cat "${dir}/answer"; printf '\\nend'; } > "$f"
 exit 0`);

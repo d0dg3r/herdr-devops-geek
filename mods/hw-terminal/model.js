@@ -25,9 +25,11 @@ export function pasteRequest({ terminals, focused, window, last }) {
  * text shows up in no process list; the last line tells the reader that all of it has arrived.
  */
 export function answerCommand({ path, machine }) {
-  const script = `{ env -u HC_TERMINAL_ID wl-paste --primary --no-newline --type text 2>/dev/null ||
+  // The short name `hc` is missing where another program already has it.
+  const script = `core=$(command -v herdr-core || command -v hc) || exit 127
+  { env -u HC_TERMINAL_ID wl-paste --primary --no-newline --type text 2>/dev/null ||
   env -u HC_TERMINAL_ID wl-paste --no-newline --type text 2>/dev/null; printf '\\nend'; } |
-  if [ -n "$2" ]; then hc file write --on "$2" "$1"; else hc file write "$1"; fi`;
+  if [ -n "$2" ]; then "$core" file write --on "$2" "$1"; else "$core" file write "$1"; fi`;
   return { command: "sh", args: ["-c", script, "sh", path, machine ?? ""] };
 }
 

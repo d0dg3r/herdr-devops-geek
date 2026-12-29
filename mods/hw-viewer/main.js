@@ -384,7 +384,8 @@ export default class HwViewer extends View {
 
   openExternally(target) {
     if (checking() || !target) return;
-    exec("xdg-open", [externalBrowserUrl(target)], { timeout: 10000 }).catch(() => {});
+    const opener = window()?.platform === "macos" ? "open" : "xdg-open";
+    exec(opener, [externalBrowserUrl(target)], { timeout: 10000 }).catch(() => {});
   }
 
   activateBrowserTab(tab, cx, { force = false } = {}) {

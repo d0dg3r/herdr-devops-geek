@@ -296,7 +296,10 @@ else
   link_category "layouts"
   link_category "mods"
   link_category "themes"
-  link_category "bin" "$BIN_DIR"
+  # bin/wl-paste vertritt ein Wayland-Programm; auf macOS gibt es nichts zu vertreten.
+  if [[ "$(uname -s)" == Linux ]]; then
+    link_category "bin" "$BIN_DIR"
+  fi
   merge_keys
   if [[ "$found_entries" -eq 0 ]]; then
     printf 'Info: Noch keine Layouts, Mods, Themes oder Keys in layouts/, mods/, themes/ oder keys/ vorhanden.\n'
