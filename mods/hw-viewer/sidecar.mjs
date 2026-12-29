@@ -17,7 +17,13 @@ const CACHE_DIR = process.argv[2] || path.join(os.homedir(), ".config", "herdr-a
 const STATE_FILE = path.join(CACHE_DIR, "sidecar.json");
 const PROFILE_DIR = path.join(CACHE_DIR, "browser-profile");
 const IDLE_TIMEOUT_MS = 10 * 60 * 1000;
-const SIDECAR_VERSION = 4;
+const SIDECAR_VERSION = 5;
+const LOG_FILE = path.join(CACHE_DIR, "sidecar.log");
+const LOG_LIMIT_BYTES = 256 * 1024;
+// So lange darf eine CSS-Datei brauchen, bevor sie als ausgefallen gilt (Tests verkürzen das).
+const CSS_TIMEOUT_MS = Number(process.env.HW_SIDECAR_CSS_TIMEOUT_MS) || 15000;
+// Kurz sammeln, damit mehrere Ausfälle derselben Seite nur ein Neuladen auslösen.
+const CSS_RETRY_DELAY_MS = 500;
 
 function findChromium() {
   for (const candidate of ["chromium", "google-chrome", "google-chrome-stable", "chromium-browser"]) {
@@ -207,6 +213,82 @@ function resume(tab) {
   sendCdp("Emulation.setScriptExecutionDisabled", { value: false }, tab.sessionId);
 }
 
+function logLine(message) {
+  try {
+    const size = fs.statSync(LOG_FILE, { throwIfNoEntry: false })?.size ?? 0;
+    if (size > LOG_LIMIT_BYTES) fs.renameSync(LOG_FILE, `${LOG_FILE}.old`);
+    fs.appendFileSync(LOG_FILE, `${new Date().toISOString()} ${message}\n`, { mode: 0o600 });
+  } catch {}
+}
+
+// Query und Fragment können Tokens enthalten und gehören nicht ins Log.
+function loggableUrl(url) {
+  return String(url ?? "").replace(/[?#].*$/s, "");
+}
+
+function forgetStylesheets(tab) {
+  for (const entry of tab.stylesheets.values()) clearTimeout(entry.timer);
+  tab.stylesheets.clear();
+  clearTimeout(tab.retryTimer);
+  tab.retryTimer = null;
+}
+
+// Ohne einzelne CSS-Dateien zerfällt das Layout, ohne dass die Seite einen Fehler zeigt.
+// Deshalb einmal neu laden, aber nie, wenn dabei Eingaben verloren gingen oder ein
+// abgeschicktes Formular (POST) erneut gesendet würde.
+function stylesheetLost(tab, entry, reason) {
+  if (!tab.incognito) logLine(`CSS fehlt (${reason}): ${loggableUrl(entry.url)} auf ${loggableUrl(tab.url)}`);
+  if (tab.retryTimer) return;
+  tab.retryTimer = setTimeout(() => {
+    tab.retryTimer = null;
+    if (shuttingDown || tabs.get(tab.tabId) !== tab || !tab.sessionId) return;
+    const sameDocument = entry.loaderId === tab.loaderId;
+    const isGet = tab.documentRequest?.loaderId === tab.loaderId && tab.documentRequest.method === "GET";
+    if (!sameDocument || !isGet || tab.touched || tab.stopped || tab.retriedUrl === tab.url) return;
+    tab.retriedUrl = tab.url;
+    if (!tab.incognito) logLine(`Lade einmal neu: ${loggableUrl(tab.url)}`);
+    sendCdp("Page.reload", {}, tab.sessionId);
+  }, CSS_RETRY_DELAY_MS);
+}
+
+/** Navigiert sofort oder, solange der Tab noch eingerichtet wird, danach. */
+function navigate(tab, url) {
+  tab.url = url;
+  tab.retriedUrl = null;
+  if (!tab.sessionId || tab.setupIds.size > 0) {
+    tab.pendingUrl = url;
+    return;
+  }
+  tab.pendingUrl = null;
+  sendCdp("Page.navigate", { url }, tab.sessionId);
+}
+
+function trackRequest(tab, params) {
+  const { requestId, loaderId, frameId, type, request } = params;
+  // Die ID des Haupt-Frames ist die des Targets.
+  if (frameId !== tab.targetId) return;
+  if (type === "Document") tab.documentRequest = { loaderId, method: request?.method };
+  if (type !== "Stylesheet") return;
+  clearTimeout(tab.stylesheets.get(requestId)?.timer);
+  const entry = { url: request?.url, loaderId };
+  entry.timer = setTimeout(() => {
+    tab.stylesheets.delete(requestId);
+    stylesheetLost(tab, entry, "keine Antwort");
+  }, CSS_TIMEOUT_MS);
+  tab.stylesheets.set(requestId, entry);
+}
+
+function settleRequest(tab, params, failed) {
+  const entry = tab.stylesheets.get(params.requestId);
+  if (!entry) return;
+  clearTimeout(entry.timer);
+  tab.stylesheets.delete(params.requestId);
+  // Abgebrochen: Seite verlassen. Blockiert: Erweiterung oder CSP, das hilft auch neu geladen nicht.
+  if (failed && !params.canceled && !params.blockedReason) {
+    stylesheetLost(tab, entry, params.errorText || "unbekannt");
+  }
+}
+
 function safeHttpUrl(url) {
   return typeof url === "string" && /^https?:\/\//i.test(url) ? url : "about:blank";
 }
@@ -236,7 +318,10 @@ function maybeDisposeIncognitoContext() {
 }
 
 function createTabTarget(tab) {
-  const params = { url: safeHttpUrl(tab.url) };
+  // Leer öffnen und erst nach dem Verbinden navigieren: sonst lädt die Seite schon, bevor
+  // Grösse und Netzwerk-Ereignisse eingerichtet sind.
+  const params = { url: "about:blank" };
+  tab.pendingUrl ??= tab.url;
   if (tab.incognito && incognitoContextId) {
     params.browserContextId = incognitoContextId;
   }
@@ -271,8 +356,8 @@ function activateTab({ tabId, url, incognito = false, force = false }) {
   const existing = tabs.get(tabId);
   if (existing) {
     if (force && nextUrl !== "about:blank") {
-      existing.url = nextUrl;
-      existing.pendingUrl = nextUrl;
+      resume(existing);
+      navigate(existing, nextUrl);
     }
     currentUrl = existing.url || "about:blank";
     if (existing.sessionId) {
@@ -286,10 +371,6 @@ function activateTab({ tabId, url, incognito = false, force = false }) {
         },
         existing.sessionId,
       );
-      if (force && nextUrl !== "about:blank") {
-        resume(existing);
-        sendCdp("Page.navigate", { url: nextUrl }, existing.sessionId);
-      }
       if (!paused) startScreencast(existing.sessionId);
     }
     return;
@@ -302,6 +383,13 @@ function activateTab({ tabId, url, incognito = false, force = false }) {
     incognito: Boolean(incognito),
     url: nextUrl,
     pendingUrl: null,
+    setupIds: new Set(), // unbestätigte Befehle aus der Einrichtung nach dem Verbinden
+    stylesheets: new Map(), // requestId -> { url, loaderId, timer }
+    startsBlank: false, // zeigt noch die leere Startseite
+    dropBlankEntry: false, // Startseite steht noch im Verlauf
+    retryTimer: null,
+    retriedUrl: null, // Adresse, die wegen fehlendem CSS schon einmal neu geladen wurde
+    touched: false, // Klick oder Taste seit dem letzten Seitenwechsel
   };
   tabs.set(tabId, tab);
   currentUrl = nextUrl;
@@ -317,6 +405,7 @@ function closeTab(tabId) {
   const tab = tabs.get(tabId);
   if (!tab) return;
   tabs.delete(tabId);
+  forgetStylesheets(tab);
   if (tab.sessionId) stopScreencast(tab.sessionId);
   if (tab.targetId) {
     sendCdp("Target.closeTarget", { targetId: tab.targetId }, null);
@@ -335,6 +424,7 @@ function resetIncognito(reopenTabId, reopenUrl) {
   }
   for (const tab of toClose) {
     tabs.delete(tab.tabId);
+    forgetStylesheets(tab);
     if (tab.sessionId) stopScreencast(tab.sessionId);
     if (tab.targetId) {
       sendCdp("Target.closeTarget", { targetId: tab.targetId }, null);
@@ -405,21 +495,29 @@ function handleCommand(cmd) {
   const targetTab = (cmd.tabId && tabs.get(cmd.tabId)) || getActiveTab();
   const sid = targetTab?.sessionId ?? null;
   if (!sid) {
+    // Das Panel meldet seine Grösse nur einmal, oft bevor der Tab verbunden ist: merken,
+    // `Target.attachedToTarget` wendet sie an.
+    if (cmd.type === "resize") {
+      viewportWidth = clampDim(cmd.width, viewportWidth);
+      viewportHeight = clampDim(cmd.height, viewportHeight);
+    }
     if (cmd.type === "navigate" && targetTab && typeof cmd.url === "string" && /^https?:\/\//i.test(cmd.url)) {
-      targetTab.url = cmd.url;
-      targetTab.pendingUrl = cmd.url;
+      navigate(targetTab, cmd.url);
       if (targetTab.tabId === activeTabId) currentUrl = cmd.url;
     }
     return;
   }
 
-  if (["navigate", "reload", "back", "forward"].includes(cmd.type)) resume(targetTab);
+  if (["navigate", "reload", "back", "forward"].includes(cmd.type)) {
+    resume(targetTab);
+    targetTab.retriedUrl = null;
+  }
+  if (cmd.type === "click" || cmd.type === "key") targetTab.touched = true;
   switch (cmd.type) {
     case "navigate":
       if (typeof cmd.url === "string" && /^https?:\/\//i.test(cmd.url)) {
-        targetTab.url = cmd.url;
         if (targetTab.tabId === activeTabId) currentUrl = cmd.url;
-        sendCdp("Page.navigate", { url: cmd.url }, sid);
+        navigate(targetTab, cmd.url);
       }
       break;
     case "reload":
@@ -566,29 +664,29 @@ cdpOut.on("data", (chunk) => {
       continue;
     }
 
+    // Erst nach allen Bestätigungen navigieren: wechselt Chromium vorher den Prozess, meldet
+    // die neue Seite weder ihre Adresse noch ihre Requests.
+    const setupTab = msg.id && msg.sessionId ? findTabBySessionId(msg.sessionId) : null;
+    if (setupTab?.setupIds.delete(msg.id)) {
+      if (setupTab.setupIds.size === 0 && /^https?:\/\//i.test(setupTab.pendingUrl ?? "")) {
+        setupTab.startsBlank = true;
+        navigate(setupTab, setupTab.pendingUrl);
+      }
+      continue;
+    }
+
     if (msg.method === "Target.attachedToTarget" && msg.params?.sessionId) {
       const targetId = msg.params.targetInfo?.targetId;
       const sid = msg.params.sessionId;
       const tab = targetId ? findTabByTargetId(targetId) : null;
       if (!tab) continue;
       tab.sessionId = sid;
-      sendCdp("Page.enable", {}, sid);
-      sendCdp("Network.enable", {}, sid);
-      sendCdp(
-        "Emulation.setDeviceMetricsOverride",
-        {
-          width: viewportWidth,
-          height: viewportHeight,
-          deviceScaleFactor: 1,
-          mobile: false,
-        },
-        sid,
-      );
-      if (tab.pendingUrl && /^https?:\/\//i.test(tab.pendingUrl)) {
-        const navUrl = tab.pendingUrl;
-        tab.pendingUrl = null;
-        sendCdp("Page.navigate", { url: navUrl }, sid);
-      }
+      const metrics = { width: viewportWidth, height: viewportHeight, deviceScaleFactor: 1, mobile: false };
+      tab.setupIds = new Set([
+        sendCdp("Page.enable", {}, sid),
+        sendCdp("Network.enable", {}, sid),
+        sendCdp("Emulation.setDeviceMetricsOverride", metrics, sid),
+      ]);
       if (tab.tabId === activeTabId && !paused) startScreencast(sid);
       continue;
     }
@@ -615,6 +713,18 @@ cdpOut.on("data", (chunk) => {
       continue;
     }
 
+    if (msg.method === "Network.requestWillBeSent") {
+      const tab = msg.sessionId ? findTabBySessionId(msg.sessionId) : null;
+      if (tab) trackRequest(tab, msg.params);
+      continue;
+    }
+
+    if (msg.method === "Network.loadingFinished" || msg.method === "Network.loadingFailed") {
+      const tab = msg.sessionId ? findTabBySessionId(msg.sessionId) : null;
+      if (tab) settleRequest(tab, msg.params, msg.method === "Network.loadingFailed");
+      continue;
+    }
+
     if (msg.method === "Network.responseReceived") {
       const { type, frameId, loaderId, response } = msg.params ?? {};
       const tab = type === "Document" && msg.sessionId ? findTabBySessionId(msg.sessionId) : null;
@@ -632,11 +742,27 @@ cdpOut.on("data", (chunk) => {
       const tab = msg.sessionId ? findTabBySessionId(msg.sessionId) : null;
       if (tab) {
         tab.loaderId = msg.params.frame.loaderId;
+        tab.touched = false;
         stopIfBlocked(tab);
       }
       if (typeof msg.params.frame.url === "string" && /^https?:\/\//i.test(msg.params.frame.url)) {
         if (tab) tab.url = msg.params.frame.url;
+        if (tab?.startsBlank) {
+          tab.startsBlank = false;
+          tab.dropBlankEntry = true;
+        }
         if (tab && tab.tabId === activeTabId) currentUrl = msg.params.frame.url;
+      }
+      continue;
+    }
+
+    // „Zurück“ soll nicht auf der leeren Startseite landen. Direkt bei `Page.frameNavigated`
+    // lehnt Chromium das manchmal ab („Not attached to an active page“).
+    if (msg.method === "Page.domContentEventFired") {
+      const tab = msg.sessionId ? findTabBySessionId(msg.sessionId) : null;
+      if (tab?.dropBlankEntry) {
+        tab.dropBlankEntry = false;
+        sendCdp("Page.resetNavigationHistory", {}, tab.sessionId);
       }
       continue;
     }

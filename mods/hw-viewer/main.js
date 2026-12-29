@@ -42,7 +42,7 @@ import {
 import { DOT, ICON, RADIUS, ROW, SPACE, text } from "./style.js";
 
 const CACHE_INDEX_KEY = "hw-viewer.cacheIndex.v1";
-const SIDECAR_VERSION = 4;
+const SIDECAR_VERSION = 5;
 const TAB_TITLE_MAX_W = 130;
 const RAW_EDITOR_H = 600;
 const EMPTY_CARD_MAX_W = 380;
