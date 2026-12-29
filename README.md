@@ -7,9 +7,9 @@
 
 ![DevOps Geek Cockpit for Herdr: agent cards on the left, terminals in the middle, changes on the right](docs/assets/screenshot.jpg)
 
-| Usage tab | Forge tab |
-| --- | --- |
-| ![Usage tab with the limits of Claude and Grok](docs/assets/usage.jpg) | ![Forge tab with the pull requests of a repo](docs/assets/forge.jpg) |
+| Usage tab | Forge tab | Queue tab |
+| --- | --- | --- |
+| ![Usage tab with the limits of Claude and Grok](docs/assets/usage.jpg) | ![Forge tab with the pull requests of a repo](docs/assets/forge.jpg) | ![Queue tab with two prompts waiting for an agent](docs/assets/queue.jpg) |
 
 *The pictures show the real window with made-up projects and numbers.*
 
