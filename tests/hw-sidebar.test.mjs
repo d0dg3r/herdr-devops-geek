@@ -36,13 +36,11 @@ import {
   formatShortcut,
   groupSpacesByMachine,
   hasCustomAktivOrder,
-  isPromptQueueEnabled,
   leadingEmoji,
   moveAktivSpace,
   parseAktivOrder,
   planRememberWidth,
   planToggleSidebar,
-  queueVisibilityCommand,
   railWidth,
   reorderAktivSpace,
   resetAktivOrder,
@@ -667,51 +665,16 @@ describe("hw-sidebar agents, helper folding, and deterministic order", () => {
   });
 });
 
-describe("hw-sidebar prompt queue sync helpers", () => {
-  function makeQueueLayout(queueHidden) {
-    const queueNode = {
-      id: "queue",
-      content: { mod: "cockpit", props: { app: "queue" } },
-      edge: "right",
-      align: "center",
-      peek: 44,
-    };
-    if (queueHidden !== undefined) queueNode.hidden = queueHidden;
-    return {
+describe("hw-sidebar findNode", () => {
+  it("finds nodes in children and in floating blocks", () => {
+    const tree = {
       id: "root",
-      type: "row",
-      floating: [queueNode],
+      floating: [{ id: "drawer" }],
       children: [{ id: "sidebar", size: { px: 288 } }],
     };
-  }
-
-  it("finds floating nodes via findNode", () => {
-    const tree = makeQueueLayout(false);
-    assert.equal(findNode(tree, "queue")?.id, "queue");
+    assert.equal(findNode(tree, "drawer")?.id, "drawer");
     assert.equal(findNode(tree, "sidebar")?.id, "sidebar");
-    assert.equal(findNode(null, "queue"), null);
-  });
-
-  it("defaults prompt_queue to enabled unless explicitly false", () => {
-    assert.equal(isPromptQueueEnabled(undefined), true);
-    assert.equal(isPromptQueueEnabled(null), true);
-    assert.equal(isPromptQueueEnabled({}), true);
-    assert.equal(isPromptQueueEnabled({ prompt_queue: true }), true);
-    assert.equal(isPromptQueueEnabled({ prompt_queue: false }), false);
-  });
-
-  it("returns layout.hide/layout.show only when floating queue node visibility disagrees", () => {
-    assert.deepEqual(queueVisibilityCommand(makeQueueLayout(), false), {
-      name: "layout.hide",
-      args: { id: "queue" },
-    });
-    assert.equal(queueVisibilityCommand(makeQueueLayout(true), false), null);
-    assert.deepEqual(queueVisibilityCommand(makeQueueLayout(true), true), {
-      name: "layout.show",
-      args: { id: "queue" },
-    });
-    assert.equal(queueVisibilityCommand(makeQueueLayout(false), true), null);
-    assert.equal(queueVisibilityCommand({ id: "root", children: [] }, false), null);
+    assert.equal(findNode(null, "drawer"), null);
   });
 });
 

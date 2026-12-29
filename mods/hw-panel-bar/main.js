@@ -10,6 +10,7 @@ import {
   panelToggleCommands,
   parseTogglePanelCommand,
   resolvePanelItems,
+  waitingPrompts,
 } from "./model.js";
 import { DOT, ICON, RADIUS, ROW, SPACE, text } from "./style.js";
 
@@ -72,11 +73,14 @@ export default class PanelBar extends View {
     const tree = layout();
     const active = getActivePanel(tree);
     const items = resolvePanelItems(tree).filter((item) => item.available);
+    const waiting = waitingPrompts(shared("hw.queue"));
     const stop = (_e, cx) => cx.stop_propagation();
 
     const tab = (item) => {
       const on = active === item.id;
-      const tip = on ? `Close ${item.label}` : item.hub ? `${item.label} (Hub View)` : item.label;
+      const queued = item.id === "prompt-queue" ? waiting : 0;
+      const name = item.hub ? `${item.label} (Hub View)` : queued ? `${item.label} (${queued} waiting)` : item.label;
+      const tip = on ? `Close ${item.label}` : name;
       return h_flex()
         .id(`panel-bar-${item.id}`)
         .relative()
@@ -94,7 +98,7 @@ export default class PanelBar extends View {
         .on_mouse_down("left", stop)
         .on_click(() => runAll(panelToggleCommands(item.id, active)))
         .child(svg(item.icon).size(ICON.md).flex_none())
-        .when(item.hub, (el) =>
+        .when(item.hub || queued > 0, (el) =>
           el.child(
             div()
               .absolute()
@@ -102,7 +106,7 @@ export default class PanelBar extends View {
               .right(SPACE.xs)
               .size(DOT.sm)
               .rounded_full()
-              .bg(on ? t.accent : t.dim),
+              .bg(on || queued > 0 ? t.accent : t.dim),
           ),
         );
     };

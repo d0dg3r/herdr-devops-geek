@@ -11,9 +11,10 @@ import {
   resolvePanelItems,
   panelToggleCommands,
   parseTogglePanelCommand,
+  waitingPrompts,
 } from "../mods/hw-panel-bar/model.js";
 
-const OWN = ["hw-files", "hw-changes", "search", "viewer", "forge", "usage", "show", "review"];
+const OWN = ["hw-files", "hw-changes", "search", "viewer", "forge", "usage", "prompt-queue", "show", "review"];
 
 describe("hw-panel-bar workspace.panels registration", () => {
   it("defines active side panel entries including viewer, forge, and hub views", () => {
@@ -125,6 +126,7 @@ describe("hw-panel-bar layout inspection", () => {
         { id: "viewer", hub: false, available: false },
         { id: "forge", hub: false, available: false },
         { id: "usage", hub: false, available: false },
+        { id: "prompt-queue", hub: false, available: false },
         { id: "show", hub: true, available: false },
         { id: "review", hub: true, available: false },
       ],
@@ -133,6 +135,12 @@ describe("hw-panel-bar layout inspection", () => {
 });
 
 describe("hw-panel-bar command generation", () => {
+  it("opens the prompt queue by its short name and counts waiting prompts", () => {
+    assert.equal(parseTogglePanelCommand("toggle:queue"), "prompt-queue");
+    assert.equal(waitingPrompts([{}, {}]), 2);
+    assert.equal(waitingPrompts(undefined), 0);
+  });
+
   it("selects and shows the side panel when clicking an inactive or closed tool", () => {
     assert.deepEqual(panelToggleCommands("hw-changes", null), [
       { name: "layout.select", args: { stack: "panel-body", child: "hw-changes" } },

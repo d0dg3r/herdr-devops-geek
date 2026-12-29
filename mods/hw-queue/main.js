@@ -3,13 +3,11 @@ import { Input, InputState, ScrollHandle, h_flex, v_flex } from "gpui-base";
 import {
   agents,
   checking,
-  closeOverlay,
   focused,
   hc,
   nextCommand,
-  openOverlay,
-  placement,
   props,
+  run,
   setShared,
   shared,
   theme,
@@ -18,8 +16,11 @@ import {
 import {
   AUTO_DISPATCH_INTERVAL_MS,
   MAX_QUEUE_ITEMS,
+  QUEUE_FOCUS_KEY,
   QUEUE_PAUSED_KEY,
+  QUEUE_SENDER_KEY,
   QUEUE_SHARED_KEY,
+  SEND_COMMAND,
   buildHcSendArgs,
   clearQueue,
   collectBusySeenIds,
@@ -27,17 +28,17 @@ import {
   isQueuePaused,
   moveQueueItem,
   normalizeQueueItems,
+  openTabCommands,
   pickNextAutoSendItem,
+  readSenderState,
   removeQueueItem,
   resolveTargetTerminal,
+  shouldTakeFocus,
   toggleItemAutoSend,
   truncatePromptPreview,
 } from "./model.js";
-import { DOT, FONT, ICON, RADIUS, ROW, SPACE, text } from "./style.js";
+import { DOT, ICON, RADIUS, ROW, SPACE, text } from "./style.js";
 
-const LIST_MAX_H = 220;
-const BODY_W = 300;
-const QUEUE_ICON = "mods/workspace-chrome/layers.svg";
 const ICON_CLEAR = "mods/workspace-chrome/x.svg";
 const ICON_ADD = "mods/workspace-chrome/plus.svg";
 const ICON_SEND = "mods/hw-queue/icons/play.svg";
@@ -60,24 +61,25 @@ function statusColor(status, colors) {
   }
 }
 
+/**
+ * Zwei Rollen: Die versteckte Kopie (`headless`) sendet als einzige, auch bei geschlossenem
+ * Tab. Der Tab zeichnet und bearbeitet die Liste und bittet sie per Befehl ums Senden; so
+ * geht kein Prompt doppelt raus.
+ */
 export default class HwQueue extends View {
   init(_props, cx) {
-    const opts = props() ?? {};
     this.alive = true;
-    this.compose = opts.compose === true;
-    if (this.compose) {
-      this.initCompose(opts, cx);
-      return;
-    }
+    this.headless = Boolean((props() ?? {}).headless);
+    if (this.headless) this.initSender(cx);
+    else this.initTab();
+  }
 
-    this.inflight = new Set();
+  initSender(cx) {
     this.busySeen = new Set();
-    this.sendingId = null;
-    this.lastError = null;
-    this.scroll = ScrollHandle.new();
-
+    this.sending = false;
     if (checking()) return;
-
+    // Nach einem Absturz mitten im Senden bliebe der alte Stand sonst stehen.
+    this.publish({});
     this.listenCommands(cx);
     cx.timer.every(AUTO_DISPATCH_INTERVAL_MS, (timerCx) => {
       if (!this.alive || checking() || window()?.visible === false) return;
@@ -85,28 +87,21 @@ export default class HwQueue extends View {
     });
   }
 
-  // The drawer is only open while hovered, so typing happens in a dialog instead.
-  initCompose(opts, cx) {
-    this.target = opts.target ?? null;
-    this.composeError = null;
-    this.focus = cx.focus_handle();
-    this.inputFocused = true;
-    this.input = InputState.new({ placeholder: "Prompt for the agent…" });
-    this.input.on("submit", (_e, submitCx) => this.submitCompose(submitCx));
-    this.input.on("focus", (_e, focusCx) => {
+  initTab() {
+    this.inputError = null;
+    this.inputFocused = false;
+    this.focusHandled = null;
+    this.scroll = ScrollHandle.new();
+    this.input = InputState.new({ placeholder: "Queue a prompt for the agent…" });
+    this.input.on("submit", (_e, cx) => this.addPrompt(cx));
+    this.input.on("focus", (_e, cx) => {
       this.inputFocused = true;
-      focusCx.notify();
+      cx.notify();
     });
-    this.input.on("blur", (_e, blurCx) => {
+    this.input.on("blur", (_e, cx) => {
       this.inputFocused = false;
-      blurCx.notify();
+      cx.notify();
     });
-    this.input.focus();
-    if (!checking()) {
-      cx.timer.after(150, () => {
-        if (this.alive) this.input?.focus();
-      });
-    }
   }
 
   close() {
@@ -117,10 +112,20 @@ export default class HwQueue extends View {
   listenCommands(cx) {
     cx.spawn(async (innerCx) => {
       for (;;) {
-        const cmd = await nextCommand();
-        if (!this.alive) break;
-        if (cmd !== "compose") continue;
-        this.openCompose(innerCx);
+        let cmd;
+        try {
+          cmd = await nextCommand();
+        } catch {
+          return;
+        }
+        if (!this.alive) return;
+        if (cmd === "compose") {
+          for (const c of openTabCommands()) run(c.name, c.args);
+          setShared(QUEUE_FOCUS_KEY, Date.now());
+        } else if (cmd.startsWith(SEND_COMMAND)) {
+          const id = cmd.slice(SEND_COMMAND.length);
+          this.sendItem(this.readItems().find((item) => item.id === id), innerCx);
+        }
       }
     });
   }
@@ -138,86 +143,72 @@ export default class HwQueue extends View {
     setShared(QUEUE_SHARED_KEY, nextItems);
   }
 
-  openCompose(cx) {
+  publish({ sendingId = null, error = null }) {
     if (checking()) return;
-    const target = resolveTargetTerminal({ focusedPane: focused(), agentsList: agents() });
-    if (!target) {
-      this.lastError = "No active terminal found.";
-      cx.notify();
-      return;
-    }
-    this.lastError = null;
-    openOverlay({
-      mod: "hw-queue",
-      kind: "dialog",
-      width: 440,
-      height: 192,
-      props: {
-        compose: true,
-        target: {
-          terminal: target.terminal,
-          spaceName: target.spaceName,
-          tabName: target.tabName,
-          label: target.label,
-        },
-      },
-    });
-    cx.notify();
+    setShared(QUEUE_SENDER_KEY, { sendingId, error });
   }
 
-  submitCompose(cx) {
+  addPrompt(cx) {
     const rawText = this.input.value();
     if (!rawText.trim()) return;
+    const target = resolveTargetTerminal({ focusedPane: focused(), agentsList: agents() });
     const result = enqueuePrompt(this.readItems(), {
-      terminal: this.target?.terminal,
-      spaceName: this.target?.spaceName,
-      tabName: this.target?.tabName,
+      terminal: target?.terminal,
+      spaceName: target?.spaceName,
+      tabName: target?.tabName,
       text: rawText,
       autoSend: true,
     });
-    if (!result) {
-      this.composeError = this.target ? `The queue is full (${MAX_QUEUE_ITEMS} prompts).` : "No target terminal.";
-      cx?.notify();
-      return;
+    if (result) {
+      this.inputError = null;
+      this.writeItems(result.items);
+      this.input.set_value("");
+    } else {
+      this.inputError = target ? `The queue is full (${MAX_QUEUE_ITEMS} prompts).` : "No active terminal found.";
     }
-    this.writeItems(result.items);
-    if (!checking()) closeOverlay(props()?.overlay);
+    cx.notify();
   }
 
-  async sendItem(item, cx) {
-    if (!item || this.inflight.has(item.id) || checking()) return;
-    this.inflight.add(item.id);
-    this.sendingId = item.id;
-    this.lastError = null;
-    cx.notify();
+  // Der Tab wird zum Tastenbefehl oft erst geöffnet, darum holt er sich den Fokus beim Zeichnen.
+  takeRequestedFocus(cx) {
+    if (checking()) return;
+    const requestedAt = shared(QUEUE_FOCUS_KEY);
+    if (!shouldTakeFocus(requestedAt, this.focusHandled, Date.now())) return;
+    this.focusHandled = requestedAt;
+    cx.timer.after(0, (timerCx) => {
+      if (!this.alive) return;
+      this.input.focus();
+      this.inputFocused = true;
+      timerCx.notify();
+    });
+  }
 
-    try {
-      const res = await hc(buildHcSendArgs(item));
-      if (!this.alive) return;
-      if (res && res.code === 0) {
-        this.writeItems(removeQueueItem(this.readItems(), item.id));
-      } else {
-        const detail = (res?.stderr || res?.stdout || "").trim();
-        this.lastError = detail || `hc send failed (exit ${res?.code ?? "?"})`;
+  sendItem(item, cx) {
+    if (!item || this.sending || checking()) return;
+    this.sending = true;
+    this.publish({ sendingId: item.id });
+    cx.spawn(async () => {
+      let error = null;
+      try {
+        const res = await hc(buildHcSendArgs(item));
+        if (res?.code !== 0) {
+          error = (res?.stderr || res?.stdout || "").trim() || `hc send failed (exit ${res?.code ?? "?"})`;
+        }
+      } catch (err) {
+        error = err instanceof Error ? err.message : String(err);
       }
-    } catch (err) {
-      if (!this.alive) return;
-      this.lastError = err instanceof Error ? err.message : String(err);
-    } finally {
-      this.inflight.delete(item.id);
-      if (this.sendingId === item.id) this.sendingId = null;
-      if (this.alive) cx.notify();
-    }
+      this.sending = false;
+      if (!error) this.writeItems(removeQueueItem(this.readItems(), item.id));
+      this.publish({ error });
+    });
   }
 
   tryAutoDispatch(cx) {
     const items = this.readItems();
     const agentList = agents();
     this.busySeen = collectBusySeenIds(items, agentList, this.busySeen);
-    if (this.autoPaused || this.inflight.size > 0) return;
-    const candidate = pickNextAutoSendItem(items, agentList, this.inflight, this.busySeen);
-    if (!candidate) return;
-    this.sendItem(candidate, cx);
+    if (this.autoPaused || this.sending) return;
+    this.sendItem(pickNextAutoSendItem(items, agentList, new Set(), this.busySeen), cx);
   }
 
   iconButton(id, iconPath, tooltip, colors, onClick, { active = false, accent = false } = {}) {
@@ -236,40 +227,6 @@ export default class HwQueue extends View {
       .tooltip(tooltip)
       .on_click((_e, cx) => onClick(cx))
       .child(svg(iconPath).size(ICON.md).flex_none());
-  }
-
-  // Randspalte: das Einzige, was im eingeklappten Drawer (peek) sichtbar ist.
-  renderEdge(items, colors) {
-    const hasItems = items.length > 0;
-    return v_flex()
-      .id("hw-queue-edge")
-      .w(ROW.sm)
-      .flex_none()
-      .items_center()
-      .gap(SPACE.xs)
-      .py(SPACE.xs)
-      .tooltip(
-        hasItems
-          ? `Prompt queue: ${items.length} waiting${this.autoPaused ? " (auto-send paused)" : ""}`
-          : "Prompt queue (Alt+Shift+Q)",
-      )
-      .child(
-        svg(QUEUE_ICON)
-          .size(ICON.md)
-          .flex_none()
-          .text_color(hasItems ? colors.accent : colors.muted),
-      )
-      .child(
-        div()
-          .map(text("caption"))
-          .font_medium()
-          .font_family(FONT.mono)
-          .text_color(hasItems ? colors.foreground : colors.muted)
-          .child(String(items.length)),
-      )
-      .when(this.autoPaused, (el) =>
-        el.child(div().size(DOT.sm).rounded_full().bg(colors.blocked ?? colors.muted)),
-      );
   }
 
   renderHeader(items, target, colors) {
@@ -319,7 +276,8 @@ export default class HwQueue extends View {
       .child(this.autoPaused ? "Paused" : "Auto-send");
 
     return h_flex()
-      .w_full()
+      .h(ROW.xl)
+      .flex_none()
       .items_center()
       .gap(SPACE.sm)
       .child(title)
@@ -334,8 +292,7 @@ export default class HwQueue extends View {
       );
   }
 
-  renderRow(item, index, total, colors, agentStatus) {
-    const isSending = this.sendingId === item.id;
+  renderRow(item, index, total, colors, agentStatus, isSending) {
     const textCol = v_flex()
       .flex_1()
       .min_w(0)
@@ -344,7 +301,7 @@ export default class HwQueue extends View {
           .map(text("body"))
           .text_color(colors.foreground)
           .truncate()
-          .child(truncatePromptPreview(item.text, 44)),
+          .child(truncatePromptPreview(item.text, 120)),
       )
       .child(
         div()
@@ -363,7 +320,7 @@ export default class HwQueue extends View {
       .gap(SPACE.xxs)
       .items_center()
       .child(
-        this.iconButton(`hw-queue-send-${item.id}`, ICON_SEND, "Send now", colors, (cx) => this.sendItem(item, cx), {
+        this.iconButton(`hw-queue-send-${item.id}`, ICON_SEND, "Send now", colors, () => run(`hw-queue.${SEND_COMMAND}${item.id}`), {
           accent: true,
         }),
       )
@@ -416,173 +373,101 @@ export default class HwQueue extends View {
       .child(actions);
   }
 
-  renderBody(items, target, colors, statusByAddr) {
-    return v_flex()
-      .w(BODY_W)
+  renderInput(colors) {
+    return h_flex()
       .flex_none()
-      .gap(SPACE.md)
-      .child(this.renderHeader(items, target, colors))
-      .child(
-        h_flex()
-          .w_full()
-          .gap(SPACE.xs)
-          .items_center()
-          .child(
-            div()
-              .id("hw-queue-compose")
-              .flex_1()
-              .min_w(0)
-              .h(ROW.sm)
-              .px(SPACE.sm)
-              .flex()
-              .items_center()
-              .rounded(RADIUS.md)
-              .border_1()
-              .border_color(colors.input)
-              .bg(colors.background)
-              .map(text("body"))
-              .text_color(colors.muted)
-              .cursor_pointer()
-              .hover((s) => s.border_color(colors.accent).text_color(colors.foreground))
-              .tooltip("Write a prompt (Alt+Shift+Q)")
-              .on_mouse_down("left", (_e, downCx) => downCx.stop_propagation())
-              .on_click((_e, clickCx) => this.openCompose(clickCx))
-              .child(div().truncate().child("Queue a prompt for the agent…")),
-          )
-          .child(
-            this.iconButton("hw-queue-add", ICON_ADD, "Write a prompt (Alt+Shift+Q)", colors, (cx) => this.openCompose(cx), {
-              accent: true,
-              active: true,
-            }),
-          ),
-      )
-      .when(this.lastError, (el) =>
-        el.child(
-          div()
-            .map(text("meta"))
-            .text_color(colors.error ?? colors.blocked ?? colors.accent)
-            .child(this.lastError),
-        ),
-      )
+      .gap(SPACE.xs)
+      .items_center()
       .child(
         div()
-          .w_full()
-          .max_h(LIST_MAX_H)
-          .overflow_y_scrollbar()
-          .mode("hover")
-          .track_scroll(this.scroll)
-          .child(
-            items.length === 0
-              ? div()
-                  .py(SPACE.xs)
-                  .map(text("meta"))
-                  .text_color(colors.muted)
-                  .child("No prompts queued. Each is sent after the agent finishes its next turn.")
-              : v_flex()
-                  .w_full()
-                  .gap(SPACE.xs)
-                  .children(
-                    items.map((item, idx) =>
-                      this.renderRow(item, idx, items.length, colors, statusByAddr.get(item.terminal) ?? null),
-                    ),
-                  ),
-          ),
-      );
-  }
-
-  renderCompose(colors) {
-    const overlay = props()?.overlay;
-    const cancel = () => {
-      if (!checking()) closeOverlay(overlay);
-    };
-    const btn = (id, label, primary, action) =>
-      h_flex()
-        .id(id)
-        .h(ROW.lg)
-        .px(SPACE.xl)
-        .items_center()
-        .rounded(RADIUS.lg)
-        .border_1()
-        .border_color(primary ? colors.solid : colors.input)
-        .bg(primary ? colors.solid : colors.raised)
-        .text_color(primary ? colors.solid_foreground : colors.foreground)
-        .map(text("body"))
-        .font_medium()
-        .cursor_pointer()
-        .hover((s) => s.opacity(0.88))
-        .on_click((_e, cx) => action(cx))
-        .child(label);
-
-    return v_flex()
-      .id("hw-queue-compose-dialog")
-      .track_focus(this.focus)
-      .w_full()
-      .min_h(0)
-      .p(SPACE.xl)
-      .bg(colors.popover)
-      .text_color(colors.foreground)
-      .on_key_down((e, cx) => {
-        if (e.key === "escape") {
-          cancel();
-          cx.stop_propagation();
-        }
-      })
-      .child(
-        h_flex()
+          .id("hw-queue-input")
+          .flex_1()
+          .min_w(0)
+          .h(ROW.lg)
+          .px(SPACE.sm)
+          .flex()
           .items_center()
-          .gap(SPACE.md)
-          .child(div().flex_1().map(text("heading")).font_semibold().child("Queue a prompt"))
-          .child(div().map(text("caption")).text_color(colors.muted).child("Esc")),
-      )
-      .child(
-        div()
-          .pt(SPACE.xs)
-          .pb(SPACE.md)
-          .map(text("meta"))
-          .truncate()
-          .text_color(this.composeError ? colors.error ?? colors.accent : colors.muted)
-          .child(
-            this.composeError ??
-              `→ ${this.target?.label ?? "no target"} · sent after the agent's next turn`,
-          ),
-      )
-      .child(
-        Input.new(this.input)
-          .h(ROW.xl)
-          .px(SPACE.lg)
-          .rounded(RADIUS.lg)
+          .rounded(RADIUS.md)
           .border_1()
           .border_color(this.inputFocused ? colors.accent : colors.input)
           .bg(colors.background)
-          .map(text("body"))
-          .text_color(colors.foreground),
+          .text_color(colors.foreground)
+          .child(Input.new(this.input).w_full().map(text("body"))),
       )
       .child(
-        h_flex()
-          .pt(SPACE.xl)
-          .gap(SPACE.md)
-          .justify_end()
-          .child(btn("hw-queue-compose-cancel", "Cancel", false, cancel))
-          .child(btn("hw-queue-compose-add", "Add to queue", true, (cx) => this.submitCompose(cx))),
+        this.iconButton("hw-queue-add", ICON_ADD, "Add to queue (Enter)", colors, (cx) => this.addPrompt(cx), {
+          accent: true,
+          active: true,
+        }),
       );
   }
 
-  render() {
+  render(cx) {
+    if (this.headless) return div();
+    this.takeRequestedFocus(cx);
     const colors = theme();
-    if (this.compose) return this.renderCompose(colors);
-    const pos = placement() ?? { edge: "right", vertical: true };
     const items = this.readItems();
     const agentList = agents();
     const statusByAddr = new Map(agentList.map((a) => [a.address, a.status]));
-    const target = resolveTargetTerminal({
-      focusedPane: focused(),
-      agentsList: agentList,
-    });
+    const target = resolveTargetTerminal({ focusedPane: focused(), agentsList: agentList });
+    const sender = readSenderState(shared(QUEUE_SENDER_KEY));
+    const error = this.inputError ?? sender.error;
 
-    const edge = this.renderEdge(items, colors);
-    const body = this.renderBody(items, target, colors, statusByAddr);
-    // Am rechten Rand liegt die Randspalte rechts, sonst links (Peek zeigt die Randseite).
-    const root = h_flex().px(SPACE.sm).py(SPACE.xs).gap(SPACE.lg).items_start();
-    return pos.edge === "right" ? root.child(body).child(edge) : root.child(edge).child(body);
+    return v_flex()
+      .id("hw-queue")
+      .size_full()
+      .min_h(0)
+      .px(SPACE.lg)
+      .pb(SPACE.lg)
+      .gap(SPACE.md)
+      .bg(colors.background)
+      .text_color(colors.foreground)
+      .on_key_down((e, keyCx) => {
+        if (e.key !== "escape" || !target) return;
+        run("pane.focus", { terminal: target.terminal });
+        keyCx.stop_propagation();
+      })
+      .child(this.renderHeader(items, target, colors))
+      .child(this.renderInput(colors))
+      .when(Boolean(error), (el) =>
+        el.child(
+          div()
+            .flex_none()
+            .map(text("meta"))
+            .text_color(colors.error ?? colors.blocked ?? colors.accent)
+            .child(error),
+        ),
+      )
+      .child(
+        v_flex()
+          .id("hw-queue-list")
+          .flex_1()
+          .min_h(0)
+          .gap(SPACE.xs)
+          .overflow_y_scrollbar()
+          .mode("hover")
+          .track_scroll(this.scroll)
+          .when(items.length === 0, (el) =>
+            el.child(
+              div()
+                .py(SPACE.xs)
+                .map(text("meta"))
+                .text_color(colors.muted)
+                .child("No prompts queued. Each is sent after the agent finishes its next turn."),
+            ),
+          )
+          .children(
+            items.map((item, idx) =>
+              this.renderRow(
+                item,
+                idx,
+                items.length,
+                colors,
+                statusByAddr.get(item.terminal) ?? null,
+                sender.sendingId === item.id,
+              ),
+            ),
+          ),
+      );
   }
 }

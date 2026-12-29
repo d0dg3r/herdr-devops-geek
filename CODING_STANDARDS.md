@@ -13,7 +13,7 @@ Diese Datei enthält ausschließlich **Judgement Calls** für Code-Reviews. Mech
 
 ## 3. Option-Fallbacks & Sichtbarkeit
 
-- Steuere Fallback-Synchronisationen für Layout-Optionen (z. B. `prompt_queue`) immer von einem stabilen, nicht per Option ausblendbaren Host-Mod aus.
+- Steuere Fallback-Synchronisationen für Layout-Optionen immer von einem stabilen, nicht per Option ausblendbaren Host-Mod aus.
 - Bewahre ausstehende Änderungen bei `window()?.visible === false` auf und wende sie beim nächsten sichtbaren Render oder Timer an.
 
 ## 4. Intra-Mod-Kohäsion

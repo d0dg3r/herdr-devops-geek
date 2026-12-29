@@ -31,7 +31,7 @@ Die schmale, optional ausblendbare Informations- und Schnellzugriffsleiste am un
 _Avoid_: Footer, Info-Leiste, Command-Bar
 
 **Prompt Queue**:
-Der optionale, am rechten Fensterrand schwebende Drawer für vorgemerkte Follow-up-Prompts an laufende Agents (eine Hub View).
+Das Side-Panel-Werkzeug für vorgemerkte Follow-up-Prompts an laufende Agents; gesendet wird auch bei geschlossenem Side Panel.
 _Avoid_: Warteschlange, Chat-Queue, Backlog
 
 ### Organisation & Multi-Machine

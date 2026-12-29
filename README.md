@@ -42,6 +42,8 @@
 - **Agent Usage (`hw-quota`)**
   - A **Usage** tab in the right panel (`Alt+Shift+Y`) shows how much of each limit Claude, Grok, and Antigravity have used and when it resets, plus what OpenCode has spent. It warns by color from 75 % and tells you when a limit will run out early.
   - Asks each agent's own official command every 5 minutes while the window is visible, on this computer first, then on connected machines. It never reads sign-in data. Switch agents off with the gear in the tab.
+- **Prompt Queue (`hw-queue`)**
+  - A **Queue** tab in the right panel (`Alt+Shift+Q`) holds follow-up prompts for the agent in the focused terminal. Each is sent after that agent finishes its next turn, even while the tab is closed. A dot on the icon marks waiting prompts.
 - **Session Resume (`hw-sessions`)**
   - Remembers running agent sessions. After a crash or reboot the status bar shows **Restore**, and `Alt+Shift+R` lists what was interrupted. Agents you quit yourself are not listed.
 - **Terminal Copy & Paste (`hw-terminal`)**
@@ -123,7 +125,7 @@ Defined in [`keys/devops-geek.json`](keys/devops-geek.json) under `layout:devops
 | `Alt+Shift+Y` | Toggle the Usage tab (`hw-quota`) |
 | `Alt+Shift+R` | Open Session Resume overlay (`hw-sessions`) |
 | `Ctrl+Shift+J` | Cycle to next agent needing attention |
-| `Alt+Shift+Q` | Write a prompt for the prompt queue (`hw-queue` dialog) |
+| `Alt+Shift+Q` | Open the Queue tab and write a prompt (`hw-queue`) |
 | `Ctrl+Shift+F1` .. `F5` | Toggle right panel tool (`files`, `changes`, `search`, `viewer`, `forge`) |
 
 ## Architecture
@@ -146,7 +148,7 @@ herdr-devops-geek/
 │   ├── hw-quota/          # Agent usage tab & poller
 │   ├── hw-sessions/       # Session recovery index & overlay
 │   ├── hw-panel-bar/      # Side panel switcher in the tab row
-│   ├── hw-queue/          # Local floating prompt queue drawer with hc auto-dispatch
+│   ├── hw-queue/          # Prompt queue tab & background sender (`hc send`)
 │   ├── hw-terminal/       # Terminal right-click menu & middle-click paste across machines
 │   └── hw-status/         # Bottom status bar & attention cycler
 ├── style/                 # Shared style tokens & icons, copied into each mod

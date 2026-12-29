@@ -2,6 +2,11 @@
 
 export const QUEUE_SHARED_KEY = "hw.queue";
 export const QUEUE_PAUSED_KEY = "hw.queue.paused";
+export const QUEUE_SENDER_KEY = "hw.queue.sender";
+export const QUEUE_FOCUS_KEY = "hw.queue.focus";
+export const QUEUE_NODE_ID = "prompt-queue";
+export const SEND_COMMAND = "send:";
+export const FOCUS_MAX_AGE_MS = 3000;
 export const MAX_QUEUE_ITEMS = 50;
 export const MAX_PROMPT_LENGTH = 4000;
 export const AUTO_DISPATCH_INTERVAL_MS = 1500;
@@ -231,4 +236,30 @@ export function truncatePromptPreview(text, max = 56) {
   const singleLine = String(text ?? "").replace(/\s+/g, " ").trim();
   if (singleLine.length <= max) return singleLine;
   return `${singleLine.slice(0, Math.max(1, max - 1))}…`;
+}
+
+/**
+ * Stand des Senders aus shared("hw.queue.sender"): welcher Prompt gerade gesendet wird
+ * und warum der letzte Versuch scheiterte.
+ */
+export function readSenderState(raw) {
+  const text = (value) => (typeof value === "string" && value ? value : null);
+  return { sendingId: text(raw?.sendingId), error: text(raw?.error) };
+}
+
+/** Layout-Befehle, die den Tab öffnen, ohne ihn wieder zu schließen, falls er schon offen ist. */
+export function openTabCommands() {
+  return [
+    { name: "layout.select", args: { stack: "panel-body", child: QUEUE_NODE_ID } },
+    { name: "layout.show", args: { id: "panel" } },
+  ];
+}
+
+/**
+ * True, wenn das Eingabefeld den Fokus holen soll: neue Anforderung, die noch frisch ist.
+ * Der Wert bleibt gespeichert, ein Neustart darf die Tastatur deshalb nicht an sich ziehen.
+ */
+export function shouldTakeFocus(requestedAt, handledAt, now) {
+  if (typeof requestedAt !== "number" || requestedAt === handledAt) return false;
+  return Math.abs(now - requestedAt) <= FOCUS_MAX_AGE_MS;
 }

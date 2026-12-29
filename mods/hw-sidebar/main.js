@@ -118,7 +118,6 @@ import {
   formatShortcut,
   groupSpacesByMachine,
   hasCustomAktivOrder,
-  isPromptQueueEnabled,
   middleTruncate,
   moveAktivSpace,
   nameCharBudget,
@@ -126,7 +125,6 @@ import {
   parseAktivOrder,
   planRememberWidth,
   planToggleSidebar,
-  queueVisibilityCommand,
   reorderAktivSpace,
   resetAktivOrder,
   resolveEntryCwd,
@@ -407,8 +405,6 @@ export default class HwSidebar extends View {
     });
     this.scroll = ScrollHandle.new();
     this.menuAt = 0;
-    this.lastQueueEnabled = null;
-    this.pendingQueueSync = false;
     this.dragAktivId = null;
     this.dragAktivOver = null;
     this.dragAktivStart = null;
@@ -498,12 +494,6 @@ export default class HwSidebar extends View {
     if (checking()) return;
     if (this.part === "top") {
       this.listenCommands(cx);
-      cx.timer.every(1000, (timerCx) => {
-        if (!this.alive || checking() || !window()?.visible) return;
-        if (this.lastQueueEnabled !== isPromptQueueEnabled(layoutOptions())) {
-          this.scheduleQueueSync(layout(), layoutOptions(), timerCx);
-        }
-      });
     } else if (this.part === "spaces") {
       // Starting processes stalls the app; let the first render go first.
       cx.timer.after(FIRST_REFRESH_MS, (timerCx) => {
@@ -563,32 +553,6 @@ export default class HwSidebar extends View {
           innerCx.notify();
         }
       }
-    });
-  }
-
-  // Fallback toggle for the floating `queue` drawer: AGENTS.md does not guarantee
-  // that `options.*.set` accepts floating node IDs, so `prompt_queue` is synced
-  // here on `part === "top"` (independent of `status_bar`) via `layout.hide` / `layout.show`.
-  scheduleQueueSync(tree, options, cx) {
-    if (checking() || !this.alive) return;
-    const enabled = isPromptQueueEnabled(options);
-    if (this.lastQueueEnabled === enabled) return;
-    const cmd = queueVisibilityCommand(tree, enabled);
-    if (!cmd) {
-      this.lastQueueEnabled = enabled;
-      return;
-    }
-    if (window()?.visible === false) return;
-    if (this.pendingQueueSync) return;
-    this.pendingQueueSync = true;
-    cx.timer.after(0, () => {
-      this.pendingQueueSync = false;
-      if (!this.alive || checking()) return;
-      if (window()?.visible === false) return;
-      const latestEnabled = isPromptQueueEnabled(layoutOptions());
-      const latestCmd = queueVisibilityCommand(layout(), latestEnabled);
-      this.lastQueueEnabled = latestEnabled;
-      if (latestCmd) run(latestCmd.name, latestCmd.args);
     });
   }
 
@@ -4445,7 +4409,6 @@ export default class HwSidebar extends View {
 
     if (this.part === "top") {
       this.rememberWidth(root, sidebarNode);
-      this.scheduleQueueSync(root, opts, cx);
     }
 
     const mode = opts.agents === "list" ? "list" : "spaces";

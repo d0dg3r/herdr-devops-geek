@@ -101,7 +101,8 @@ describe("devops-geek layout contract", () => {
       "sessions-tracker",
       "forge-poller",
       "terminal-paste",
-      "queue",
+      "prompt-queue",
+      "queue-sender",
     ];
     for (const id of requiredIds) {
       assert.equal(byId.has(id), true, `required ADR-0002 node "${id}" missing`);
@@ -138,7 +139,7 @@ describe("devops-geek layout contract", () => {
     assert.equal(panelBody.active, "hw-files");
     assert.deepEqual(
       panelBody.children.map((child) => child.id),
-      ["hw-files", "hw-changes", "search", "viewer", "forge", "usage"],
+      ["hw-files", "hw-changes", "search", "viewer", "forge", "usage", "prompt-queue"],
     );
 
     const files = byId.get("hw-files");
@@ -153,12 +154,14 @@ describe("devops-geek layout contract", () => {
     assert.equal(viewer?.content?.mod, "hw-viewer");
     assert.equal(forge?.content?.mod, "hw-forge");
     assert.equal(byId.get("usage")?.content?.mod, "hw-quota");
+    assert.deepEqual(byId.get("prompt-queue")?.content, { mod: "hw-queue" });
 
     for (const [id, mod] of [
       ["quota-poller", "hw-quota"],
       ["sessions-tracker", "hw-sessions"],
       ["forge-poller", "hw-forge"],
       ["terminal-paste", "hw-terminal"],
+      ["queue-sender", "hw-queue"],
     ]) {
       const node = byId.get(id);
       assert.equal(node?.type, "block");
@@ -181,13 +184,7 @@ describe("devops-geek layout contract", () => {
     assert.deepEqual(status?.size, { px: 32 });
     assert.equal(status?.content?.mod, "hw-status");
 
-    assert.equal(Array.isArray(layout.floating), true, "layout must declare root floating array");
-    const queue = layout.floating.find((item) => item?.id === "queue");
-    assert.ok(queue, "floating must contain queue drawer");
-    assert.equal(queue.edge, "right");
-    assert.equal(queue.align, "center");
-    assert.equal(queue.peek, 44);
-    assert.equal(queue.content?.mod, "hw-queue");
+    assert.equal(layout.floating, undefined, "the prompt queue is a panel tab, nothing floats");
   });
 
   it("sets no hardcoded theme and references no forbidden community mods", () => {
@@ -320,11 +317,6 @@ describe("devops-geek layout contract", () => {
     assert.equal(statusBarOpt.kind, "switch");
     assert.equal(statusBarOpt.default, true);
     assert.equal(statusBarOpt.set?.off?.status?.hidden, true);
-
-    const promptQueueOpt = layout.options.prompt_queue;
-    assert.ok(promptQueueOpt, 'missing required option "prompt_queue"');
-    assert.equal(promptQueueOpt.kind, "switch");
-    assert.equal(promptQueueOpt.default, true);
 
     for (const optKey of ["machine_colors", "quota_indicator"]) {
       const opt = layout.options[optKey];

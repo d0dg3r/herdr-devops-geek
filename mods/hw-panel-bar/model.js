@@ -22,6 +22,7 @@ export const PANEL_ITEMS = [
   { id: "viewer", label: "Viewer", icon: "mods/hw-panel-bar/icons/eye.svg" },
   { id: "forge", label: "Forge", icon: "mods/workspace-chrome/git-compare.svg" },
   { id: "usage", label: "Usage", icon: "mods/hw-panel-bar/icons/gauge.svg" },
+  { id: "prompt-queue", name: "queue", label: "Queue", icon: "mods/hw-panel-bar/icons/list-plus.svg" },
   { id: "show", label: "Show", icon: "mods/workspace-chrome/layers.svg", hub: true },
   { id: "review", label: "Review", icon: "mods/workspace-chrome/file-text.svg", hub: true },
 ];
@@ -139,4 +140,11 @@ export function parseTogglePanelCommand(cmd) {
   if (typeof cmd !== "string" || !cmd.startsWith("toggle:")) return null;
   const name = cmd.slice("toggle:".length);
   return PANEL_ITEMS.find((item) => (item.name ?? item.id) === name)?.id ?? null;
+}
+
+/**
+ * Wie viele Prompts in `shared("hw.queue")` warten; der Knopf zeigt dafür einen Punkt.
+ */
+export function waitingPrompts(raw) {
+  return Array.isArray(raw) ? raw.length : 0;
 }

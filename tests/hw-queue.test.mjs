@@ -9,9 +9,12 @@ import {
   isTerminalReadyForAutoSend,
   moveQueueItem,
   normalizeQueueItems,
+  openTabCommands,
   pickNextAutoSendItem,
+  readSenderState,
   removeQueueItem,
   resolveTargetTerminal,
+  shouldTakeFocus,
   toggleItemAutoSend,
   truncatePromptPreview,
 } from "../mods/hw-queue/model.js";
@@ -143,6 +146,26 @@ describe("hw-queue model", () => {
     assert.equal(isQueuePaused(false), false);
     assert.equal(isQueuePaused(undefined), false);
     assert.equal(isQueuePaused("true"), false);
+  });
+
+  it("reads the sender state and ignores malformed values", () => {
+    assert.deepEqual(readSenderState({ sendingId: "q1", error: null }), { sendingId: "q1", error: null });
+    assert.deepEqual(readSenderState({ sendingId: 3, error: "offline" }), { sendingId: null, error: "offline" });
+    assert.deepEqual(readSenderState(undefined), { sendingId: null, error: null });
+  });
+
+  it("opens the tab without ever hiding it", () => {
+    assert.deepEqual(openTabCommands(), [
+      { name: "layout.select", args: { stack: "panel-body", child: "prompt-queue" } },
+      { name: "layout.show", args: { id: "panel" } },
+    ]);
+  });
+
+  it("takes the keyboard once per fresh request, never from a stored old one", () => {
+    assert.equal(shouldTakeFocus(1000, null, 1200), true);
+    assert.equal(shouldTakeFocus(1000, 1000, 1200), false);
+    assert.equal(shouldTakeFocus(1000, null, 60000), false);
+    assert.equal(shouldTakeFocus(undefined, null, 1200), false);
   });
 
   it("truncates multi-line prompt previews cleanly", () => {

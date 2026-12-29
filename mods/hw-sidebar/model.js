@@ -4,7 +4,6 @@ import { buildFolderSections, parseSpaceFolders } from "./folders.js";
 
 export const SIDEBAR_ID = "sidebar";
 export const MARGIN_ID = "sheet-left-margin";
-export const QUEUE_NODE_ID = "queue";
 export const DEFAULT_SIDEBAR_WIDTH = 288;
 export const EXPANDED_MIN = 160;
 
@@ -33,30 +32,6 @@ export function findNode(node, id) {
   for (const child of nested) {
     const found = findNode(child, id);
     if (found) return found;
-  }
-  return null;
-}
-
-/**
- * Returns true unless the `prompt_queue` layout option is explicitly set to `false`.
- */
-export function isPromptQueueEnabled(options) {
-  return options?.prompt_queue !== false;
-}
-
-/**
- * Fallback command for toggling the floating `queue` drawer when `options.prompt_queue`
- * does not use a layout `set` patch (AGENTS.md does not guarantee floating IDs as `set` targets).
- */
-export function queueVisibilityCommand(layoutTree, enabled) {
-  const node = findNode(layoutTree, QUEUE_NODE_ID);
-  if (!node) return null;
-  const isHidden = Boolean(node.hidden);
-  if (!enabled && !isHidden) {
-    return { name: "layout.hide", args: { id: QUEUE_NODE_ID } };
-  }
-  if (enabled && isHidden) {
-    return { name: "layout.show", args: { id: QUEUE_NODE_ID } };
   }
   return null;
 }

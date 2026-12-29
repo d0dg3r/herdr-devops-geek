@@ -17,17 +17,6 @@
     6,
     18
   ],
-  "floating": [
-    {
-      "id": "queue",
-      "content": {
-        "mod": "hw-queue"
-      },
-      "edge": "right",
-      "align": "center",
-      "peek": 44
-    }
-  ],
   "options": {
     "pane_gaps": {
       "kind": "choice",
@@ -271,12 +260,6 @@
         }
       }
     },
-    "prompt_queue": {
-      "kind": "switch",
-      "label": "Prompt queue",
-      "description": "Show the floating prompt queue drawer on the right edge (toggled via hw-sidebar fallback because floating node IDs are not confirmed option set targets).",
-      "default": true
-    },
     "machine_colors": {
       "kind": "switch",
       "label": "Machine colors",
@@ -395,7 +378,7 @@
               "id": "panel-bar",
               "type": "block",
               "size": {
-                "px": 244
+                "px": 276
               },
               "window_drag": true,
               "content": {
@@ -529,6 +512,13 @@
                           "content": {
                             "mod": "hw-quota"
                           }
+                        },
+                        {
+                          "id": "prompt-queue",
+                          "type": "block",
+                          "content": {
+                            "mod": "hw-queue"
+                          }
                         }
                       ]
                     }
@@ -611,6 +601,19 @@
           },
           "content": {
             "mod": "hw-forge",
+            "props": {
+              "headless": true
+            }
+          }
+        },
+        {
+          "id": "queue-sender",
+          "type": "block",
+          "size": {
+            "px": 0
+          },
+          "content": {
+            "mod": "hw-queue",
             "props": {
               "headless": true
             }
