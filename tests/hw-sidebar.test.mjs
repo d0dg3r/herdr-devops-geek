@@ -50,6 +50,7 @@ import {
   spaceMark,
   toggleAktivPin,
   toggleMachineFold,
+  windowButtonsInset,
 } from "../mods/hw-sidebar/model.js";
 
 describe("hw-sidebar width and toggle contract", () => {
@@ -67,7 +68,7 @@ describe("hw-sidebar width and toggle contract", () => {
 
     assert.equal(railWidth("linux"), 44);
     assert.equal(railWidth("windows"), 44);
-    assert.equal(railWidth("macos"), 76);
+    assert.equal(railWidth("macos"), 112);
 
     assert.equal(sidebarMode({ sidebar_button: "hide" }), "hide");
     assert.equal(sidebarMode({ sidebar_button: "rail" }), "rail");
@@ -662,6 +663,17 @@ describe("hw-sidebar agents, helper folding, and deterministic order", () => {
     assert.equal(formatAge(2 * 86400000), "2d");
     assert.equal(formatShortcut("ctrl-shift-p", false), "Ctrl ⇧ P");
     assert.equal(formatShortcut("cmd-k", true), "⌘K");
+  });
+});
+
+describe("hw-sidebar windowButtonsInset", () => {
+  it("leaves room for the macOS window buttons only where they are drawn", () => {
+    const mac = { platform: "macos", titlebar: "none", fullscreen: false };
+    assert.equal(windowButtonsInset(mac, [12, 16], 1), 76);
+    assert.equal(windowButtonsInset(mac, [12, 16], 2), 38);
+    assert.equal(windowButtonsInset({ ...mac, fullscreen: true }, [12, 16], 1), 0);
+    assert.equal(windowButtonsInset({ ...mac, platform: "linux" }, [12, 16], 1), 0);
+    assert.equal(windowButtonsInset(null, [12, 16], 1), 0);
   });
 });
 

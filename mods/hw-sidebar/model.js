@@ -11,8 +11,21 @@ export function expanded(width) {
   return typeof width === "number" && width >= EXPANDED_MIN;
 }
 
+/** Am Mac passen in die Rail die Fensterknöpfe und daneben der Sidebar-Knopf. */
 export function railWidth(platform) {
-  return platform === "macos" ? 76 : 44;
+  return platform === "macos" ? 112 : 44;
+}
+
+const TRAFFIC_LIGHTS_WIDTH = 64;
+
+/**
+ * Platz, den die Fensterknöpfe von macOS oben links belegen, in Layout-Pixeln. Sie wachsen
+ * nicht mit dem Zoom mit; im Vollbild und auf anderen Systemen fehlen sie.
+ */
+export function windowButtonsInset(win, trafficLights, zoom = 1) {
+  if (win?.platform !== "macos" || win.titlebar !== "none" || win.fullscreen) return 0;
+  if (!Array.isArray(trafficLights)) return 0;
+  return (trafficLights[0] + TRAFFIC_LIGHTS_WIDTH) / (zoom > 0 ? zoom : 1);
 }
 
 export function sidebarMode(layoutOptions) {

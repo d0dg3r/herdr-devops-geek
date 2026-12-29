@@ -19,6 +19,7 @@ import {
   run,
   setAgentOrder,
   setShared,
+  settings,
   shared,
   spaces,
   terminals,
@@ -132,6 +133,7 @@ import {
   spaceMark,
   toggleAktivPin,
   toggleMachineFold,
+  windowButtonsInset,
 } from "./model.js";
 import {
   QUESTION_RETRY_MS,
@@ -798,25 +800,29 @@ export default class HwSidebar extends View {
     const mode = sidebarMode(layoutOptions());
     const label = narrow ? "Expand sidebar" : mode === "hide" ? "Hide sidebar" : "Fold sidebar";
     const toggle = this.button(t, "hw-sidebar-toggle", "sidebar", label, () => this.toggleSidebar());
-    if (narrow) {
-      return h_flex().size_full().pt(SPACE.lg).items_center().justify_center().child(toggle);
-    }
-    const { tabs, inline } = this.hostTabs(allSpaces, allAgents, width);
-    return h_flex()
+    // Immer ganz links und beim Auf- und Zuklappen an derselben Stelle.
+    const row = h_flex()
       .size_full()
       .pt(SPACE.lg)
-      .pl(SPACE.md)
+      .pl(Math.max(SPACE.md, this.buttonsInset()))
+      .items_center()
+      .child(toggle);
+    if (narrow) return row;
+    const { tabs, inline } = this.hostTabs(allSpaces, allAgents, width);
+    return row
       .pr(SPACE.md)
       .gap(SPACE.xs)
-      .items_center()
       .child(
         div()
           .flex_1()
           .min_w(0)
           .when(inline, (el) => el.child(this.renderHostTabs(t, tabs, opts))),
       )
-      .child(this.paletteTrigger(t, mac))
-      .child(toggle);
+      .child(this.paletteTrigger(t, mac));
+  }
+
+  buttonsInset() {
+    return windowButtonsInset(window(), layout()?.traffic_lights, settings()?.zoom);
   }
 
   syncQuestions(allAgents, allTerminals, cx) {
@@ -3324,7 +3330,7 @@ export default class HwSidebar extends View {
     const groups = groupSpacesByMachine(allSpaces, { coreMachines: shared(HOST_LIST_KEY) });
     const selected = resolveHostTab(shared(HOST_TAB_KEY), groups);
     const tabs = buildHostTabs({ groups, selected, spaces: allSpaces, agents: allAgents });
-    const free = width - 2 * SPACE.md - 2 * (ROW.md + SPACE.xs);
+    const free = width - SPACE.md - Math.max(SPACE.md, this.buttonsInset()) - 2 * (ROW.md + SPACE.xs);
     return { groups, selected, tabs, inline: tabs.length > 0 && hostTabsFit(tabs, free) };
   }
 
