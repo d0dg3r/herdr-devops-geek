@@ -3,32 +3,39 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Herdr-Layout%20%26%20Mods-5b8def)](#architecture)
 
-**DevOps Geek** is a multi-machine, agent-first cockpit layout and mod suite for [Herdr](https://herdr.dev) (`herdr-app`). It combines a calm two-zone workspace sidebar, unified cross-machine repository management, an interactive embedded browser with persistent logins & incognito tabs, multi-forge GitHub/Forgejo integration, quota tracking, and session recovery — all versioned cleanly as symlinks into `~/.config/herdr-app/`.
+**DevOps Geek** is a multi-machine, agent-first cockpit layout and mod suite for [Herdr](https://herdr.dev) (`herdr-app`). It combines a calm two-zone workspace sidebar, unified cross-machine repository management, an interactive embedded browser with persistent logins & incognito tabs, multi-forge GitHub/Forgejo integration, agent usage, and session recovery — all versioned cleanly as symlinks into `~/.config/herdr-app/`.
 
-![DevOps Geek Cockpit for Herdr](docs/assets/screenshot.jpg)
+![DevOps Geek Cockpit for Herdr: agent cards on the left, terminals in the middle, changes on the right](docs/assets/screenshot.jpg)
+
+| Usage tab | Forge tab |
+| --- | --- |
+| ![Usage tab with the limits of Claude and Grok](docs/assets/usage.jpg) | ![Forge tab with the pull requests of a repo](docs/assets/forge.jpg) |
+
+*The pictures show the real window with made-up projects and numbers.*
 
 ## Key Features
 
 - **Two-Zone Cockpit Sidebar (`hw-sidebar`)**
-  - **`AKTIV` Zone**: Consolidated cards for repositories with running coding agents, showing branch, fork badge, live `PRs · N` / `Issues · N` / `Notif · N` pills, and rich agent metadata (model, effort, context %, age).
+  - **`Active` Zone**: Consolidated cards for repositories with running coding agents, showing branch, fork badge, live `PRs · N` / `Issues · N` / `Notif · N` pills, and rich agent metadata (model, effort, context %, age).
   - **Inline Agent Questions**: When an agent waits for you (permission, question, sign-in), its last screen lines appear right under its row, with buttons for the offered choices, Esc, and a text field for a free answer — no need to open the agent.
-  - **Stable Ordering, Pinning & Drag-and-Drop**: Zero jumping when switching spaces or when agent states change. Toggle between `Manuell`, `A–Z`, and `Status`; pin favorites to the top; drag cards with clear drop bars; or jump directly to top/bottom via context menu.
+  - **Stable Ordering, Pinning & Drag-and-Drop**: Zero jumping when switching spaces or when agent states change. Switch between `Manual`, `A–Z`, and `Status`; pin favorites to the top; drag cards with clear drop bars; or jump directly to top/bottom via context menu.
   - **Recursive Auto-Discovery Tree**: Pick a local folder via the native OS picker or browse remote machines interactively (`..`, `~`, clickable subdirectories) — ignores symlinks and build dirs (`node_modules`, `target`, `dist`, `.venv`, etc.).
   - **Host Telemetry & Idle Cleanup**: Compact CPU / GPU / RAM / DSK telemetry bar per connected host and one-click closing of spaces without running agents.
-  - **Host Tabs**: `All`, `Local`, and one tab per machine at the top of the sidebar narrow both views, the `AKTIV` cards, and new spaces to that host. A dot marks hidden hosts where an agent waits or has finished.
+  - **Host Tabs**: `All`, `Local`, and one tab per machine at the top of the sidebar narrow both views, the `Active` cards, and new spaces to that host. A dot marks hidden hosts where an agent waits or has finished.
 - **Unified Cross-Machine Repo View**
-  - Switch between **Machine View** and **Unified Repo View** (`Alt+Shift+U`) to merge identical Git repositories across local and remote machines into a single `AKTIV` card and collapsible tree with clickable machine pills.
+  - Switch between **Machine View** and **Unified Repo View** (`Alt+Shift+U`) to merge identical Git repositories across local and remote machines into a single `Active` card and collapsible tree with clickable machine pills.
   - Uses each terminal's live working directory (`pane.cwd`) rather than stale creation paths.
 - **Tabbed Right-Side Viewer & Interactive Embedded Browser (`hw-viewer`)**
   - View images, PDFs (rendered pages + text mode), Markdown, code, and live web pages in tabs inside the right side panel.
   - **Persistent Chromium Profile**: Sign in once to GitHub, Forgejo, or docs — sessions survive restarts via a dedicated local profile directory.
-  - **Native CDP Incognito Mode**: Open any URL side-by-side in an isolated incognito browser context (`Target.createBrowserContext`) with one-click session reset (`Leeren`).
-  - **Smart `Ctrl+Click` Link Chooser**: Choose per link between *Intern (with login)*, *Inkognito (logged out)*, and *Extern (system browser)*, or switch the default mode (`Fragen` / `Intern` / `Extern`) right from the tab bar.
+  - **Native CDP Incognito Mode**: Open any URL side-by-side in an isolated incognito browser context (`Target.createBrowserContext`) with one-click session reset (`Clear`).
+  - **Smart `Ctrl+Click` Link Chooser**: Choose per link: inside Herdr with your login, in an incognito tab, or in your normal browser. Set the default (`Ask` / `Internal` / `External`) right in the tab bar.
 - **Multi-Forge Integration (`hw-forge`)**
-  - GitHub & Forgejo PRs, Issues, and Notifications in the right panel (`Dieses Repo` / `Meine Inbox`).
-  - **Fork + Upstream Aggregation**: Automatically detects forks (via Git remotes and Forge API) and merges fork + upstream items with `Alle` / `Fork` / `Upstream` filter chips.
-  - **`Alle gelesen`**: Mark all visible notifications as read (repo-scoped in `Dieses Repo`, forge-wide in `Meine Inbox`) with live pill updates.
+  - GitHub & Forgejo PRs, Issues, and Notifications in the right panel (`This Repo` / `My inbox`).
+  - **Fork + Upstream Aggregation**: Automatically detects forks (via Git remotes and Forge API) and merges fork + upstream items with `All` / `Fork` / `Upstream` filter chips.
+  - **`Mark all read`**: Mark all visible notifications as read (repo-scoped in `This Repo`, forge-wide in `My inbox`) with live pill updates.
   - **Secret-Free Configuration**: Zero tokens in Git or shared state — uses `gh` CLI, OS keyring (`secret-tool`), or env vars.
+  - **Background Updates**: Notifications refresh every 2 minutes, PR and issue counts of repos with running agents every 10. If a forge does not answer, the last known numbers stay.
   - **Auto-Follow & Caching**: Follows the active space immediately with stale-while-revalidate caching.
 - **Fast File Browser & Repo Search (`hw-files`, `hw-search`)**
   - Auto-following file browser with 60 s directory LRU cache and fast `rg` / `git grep` search across local and remote machines.
@@ -41,7 +48,7 @@
   - Right-click menu with copy, paste, select all, find, and the pane actions.
   - Middle-click pastes the selection of the computer you sit at, even into agents on another machine that take the mouse themselves (through `bin/wl-paste`, linked to `~/.local/bin`; needs `wl-clipboard`).
 - **Status Bar & Panel Switcher (`hw-status`, `hw-panel-bar`)**
-  - Shows active machine/branch, agent usage, unread Forge count, and attention cycling (`Ctrl+Shift+J`), plus a dedicated quit button (`⏻`) in the sidebar footer.
+  - Shows active machine/branch, agent usage, unread Forge count (`50+` when there are more than one page), and attention cycling (`Ctrl+Shift+J`), plus a dedicated quit button (`⏻`) in the sidebar footer.
   - One panel switcher at the right end of the tab row opens, switches, and closes the side panel tools; its icons stay in place whether the panel is open or not.
 
 ## Quickstart
@@ -76,6 +83,8 @@ cd herdr-devops-geek
 Then open **Herdr → Settings → Look → Layout** and select **DevOps Geek**.
 
 For the neon look, pick the **cyberpunk** theme in the theme picker (or set `"theme": "cyberpunk"` in `settings.json`). The layout itself sets no theme, so any other theme keeps working.
+
+![The same window in the cyberpunk theme](docs/assets/cyberpunk.jpg)
 
 To target a different config directory, set `HERDR_CONFIG_DIR`:
 
@@ -140,8 +149,12 @@ herdr-devops-geek/
 │   ├── hw-queue/          # Local floating prompt queue drawer with hc auto-dispatch
 │   ├── hw-terminal/       # Terminal right-click menu & middle-click paste across machines
 │   └── hw-status/         # Bottom status bar & attention cycler
+├── style/                 # Shared style tokens & icons, copied into each mod
+├── bin/
+│   └── wl-paste           # Middle-click paste from the computer you sit at
 ├── scripts/
 │   ├── link.sh            # Idempotent symlink & jq key-merge helper
+│   ├── sync-style.sh      # Copies style/ into the mods
 │   ├── check.sh           # Quality gate (node --test + optional herdr-app check)
 │   └── hooks/pre-commit   # Optional pre-commit hook
 ├── tests/                 # Node unit & hygiene contract tests
