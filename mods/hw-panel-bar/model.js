@@ -19,7 +19,7 @@ export const PANEL_ITEMS = [
   { id: "hw-files", name: "files", label: "Files", icon: "mods/files/file.svg" },
   { id: "hw-changes", name: "changes", label: "Changes", icon: "mods/changes/changes.svg" },
   { id: "search", label: "Search", icon: "mods/workspace-chrome/search.svg" },
-  { id: "viewer", label: "Viewer", icon: "mods/workspace-chrome/files.svg" },
+  { id: "viewer", label: "Viewer", icon: "mods/hw-panel-bar/icons/eye.svg" },
   { id: "forge", label: "Forge", icon: "mods/workspace-chrome/git-compare.svg" },
   { id: "usage", label: "Usage", icon: "mods/hw-panel-bar/icons/gauge.svg" },
   { id: "show", label: "Show", icon: "mods/workspace-chrome/layers.svg", hub: true },
