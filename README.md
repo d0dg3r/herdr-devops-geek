@@ -53,7 +53,7 @@
 | System | Status |
 | --- | --- |
 | Linux (x86_64, arm64) | Supported; developed and used here daily |
-| macOS (Apple silicon) | Works; installer, layout, side panels, and menu tested. Embedded browser not confirmed yet |
+| macOS (Apple silicon) | Works; installer, layout, side panels, menu, and embedded browser tested |
 | Windows | Not supported yet |
 
 **[Installation guide](docs/install.md)**: commands for Arch, Debian, Ubuntu, Fedora, and macOS, what to install on remote machines, and troubleshooting.

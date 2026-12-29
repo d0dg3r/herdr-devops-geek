@@ -5,7 +5,7 @@ Three steps: install Herdr, install the helper programs for your system, link th
 | System | Status |
 | --- | --- |
 | Linux (x86_64, arm64) | Supported; developed and used here daily |
-| macOS (Apple silicon) | Works; installer, layout, side panels, and menu tested. Embedded browser not confirmed yet |
+| macOS (Apple silicon) | Works; installer, layout, side panels, menu, and embedded browser tested |
 | macOS (Intel) | Herdr has no ready-made app; it must be built from source. Not tried |
 | Windows | [Not supported yet](#windows) |
 
