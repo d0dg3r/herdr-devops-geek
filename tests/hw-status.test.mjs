@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   aggregateAttention,
   pickNextAttentionAgent,
+  formatUnread,
   resolveQuotaChip,
   resolveStatusContext,
 } from "../mods/hw-status/model.js";
@@ -181,5 +182,13 @@ describe("hw-status resolveQuotaChip", () => {
 
   it("returns null when quota_indicator is explicitly false", () => {
     assert.equal(resolveQuotaChip({ providers: [agent("grok", "Grok", 95)] }, { quota_indicator: false }, { now }), null);
+  });
+});
+
+describe("hw-status formatUnread", () => {
+  it("adds a plus when the forge delivered only its first page", () => {
+    assert.equal(formatUnread(50, { capped: true }), "50+");
+    assert.equal(formatUnread(6, { capped: false }), "6");
+    assert.equal(formatUnread(6, null), "6");
   });
 });

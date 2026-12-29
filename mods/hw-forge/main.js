@@ -45,6 +45,7 @@ import {
   parseForgesConfig,
   parseGitRemoteParts,
   parseGitRemotesOutput,
+  notificationsCapped,
   previousNotifications,
   resolveGitRepoTargets,
   selectActiveRemote,
@@ -549,6 +550,7 @@ export default class HwForge extends View {
     setShared(FORGE_SUMMARY_KEY, {
       at: Date.now(),
       notifications: compactNotifs,
+      capped: notificationsCapped(notifications),
       bySpace: mergedBySpace,
     });
   }

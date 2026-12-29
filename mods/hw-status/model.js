@@ -2,12 +2,18 @@
 
 export const MACHINE_COLORS_KEY = "hw.machineColors";
 export const FORGE_UNREAD_KEY = "hw.forge.unread";
+export const FORGE_SUMMARY_KEY = "hw.forge.summary";
 export const QUOTA_SUMMARY_KEY = "hw.quota.summary";
 export const SESSIONS_RESTORABLE_KEY = "hw.sessions.restorableCount";
 
 export function normalizeUnreadCount(raw) {
   const num = Number(raw);
   return Number.isFinite(num) && num > 0 ? Math.floor(num) : 0;
+}
+
+/** „50+“, wenn der Forge nur die erste Seite geliefert hat. */
+export function formatUnread(count, summary) {
+  return summary?.capped ? `${count}+` : String(count);
 }
 
 export function normalizeRestorableCount(raw) {

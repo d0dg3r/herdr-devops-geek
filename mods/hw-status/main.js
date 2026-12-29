@@ -13,11 +13,13 @@ import {
   theme,
 } from "herdr";
 import {
+  FORGE_SUMMARY_KEY,
   FORGE_UNREAD_KEY,
   MACHINE_COLORS_KEY,
   QUOTA_SUMMARY_KEY,
   SESSIONS_RESTORABLE_KEY,
   aggregateAttention,
+  formatUnread,
   isMachineColorsEnabled,
   normalizeRestorableCount,
   normalizeUnreadCount,
@@ -260,7 +262,7 @@ export default class StatusBar extends View {
             .on_mouse_down("left", stop)
             .on_click(() => run("hw-forge.open-inbox"))
             .child(svg("mods/workspace-chrome/git-compare.svg").size(ICON.sm).flex_none())
-            .child(div().child(String(forgeUnread))),
+            .child(formatUnread(forgeUnread, shared(FORGE_SUMMARY_KEY))),
         ),
       )
       .when(hasAttention, (el) =>

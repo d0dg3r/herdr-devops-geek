@@ -22,6 +22,7 @@ import {
   selectActiveRemote,
   upsertForgeConfig,
   mergeSpaceSummaries,
+  notificationsCapped,
   previousNotifications,
 } from "../mods/hw-forge/model.js";
 import {
@@ -390,6 +391,15 @@ describe("hw-forge background summary", () => {
   it("keeps the numbers of spaces that still exist and drops the rest", () => {
     assert.deepEqual(mergeSpaceSummaries({ a: 1, b: 2, gone: 3 }, { b: 9 }, ["a", "b"]), { a: 1, b: 9 });
     assert.deepEqual(mergeSpaceSummaries(null, { b: 9 }, ["b"]), { b: 9 });
+  });
+
+  it("knows when a forge delivered a full page", () => {
+    const list = (provider, count) => Array.from({ length: count }, () => ({ provider, forgeId: provider }));
+    assert.equal(notificationsCapped(list("github", 49)), false);
+    assert.equal(notificationsCapped(list("github", 50)), true);
+    assert.equal(notificationsCapped([...list("github", 25), ...list("forgejo", 25)]), false);
+    assert.equal(notificationsCapped(list("forgejo", 30)), true);
+    assert.equal(notificationsCapped(null), false);
   });
 
   it("falls back to the last known notifications of one forge", () => {

@@ -385,6 +385,20 @@ export function previousNotifications(summary, forgeId) {
   return list.filter((n) => n?.forgeId === forgeId);
 }
 
+/** So viele Meldungen liefert je Anbieter die erste Seite; weitere Seiten holen wir nicht. */
+export const NOTIFICATION_PAGE = { github: 50, forgejo: 30 };
+
+/** Wahr, wenn ein Forge eine volle Seite geliefert hat: Es gibt dann vermutlich mehr. */
+export function notificationsCapped(notifications) {
+  const perForge = new Map();
+  for (const n of Array.isArray(notifications) ? notifications : []) {
+    const entry = perForge.get(n?.forgeId) ?? { provider: n?.provider, count: 0 };
+    entry.count += 1;
+    perForge.set(n?.forgeId, entry);
+  }
+  return [...perForge.values()].some(({ provider, count }) => count >= (NOTIFICATION_PAGE[provider] ?? Infinity));
+}
+
 export function buildSpaceForgeSummary({
   targets = [],
   forkPrs = [],
