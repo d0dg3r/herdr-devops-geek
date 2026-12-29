@@ -36,6 +36,9 @@
   - Tracks ToS-safe local CLI/drop-in quota readings with threshold colors and status-bar chip (`Alt+Shift+Y`).
 - **Session Resume (`hw-sessions`)**
   - Indexes active agent sessions and offers clean recovery after restarts (`Alt+Shift+R`).
+- **Terminal Copy & Paste (`hw-terminal`)**
+  - Right-click menu with copy, paste, select all, find, and the pane actions.
+  - Middle-click pastes the selection of the computer you sit at, even into agents on another machine that take the mouse themselves (through `bin/wl-paste`, linked to `~/.local/bin`; needs `wl-clipboard`).
 - **Status Bar & Panel Switcher (`hw-status`, `hw-panel-bar`)**
   - Shows active machine/branch, quota chip, unread Forge count, and attention cycling (`Ctrl+Shift+J`), plus a dedicated quit button (`⏻`) in the sidebar footer.
   - One panel switcher at the right end of the tab row opens, switches, and closes the side panel tools; its icons stay in place whether the panel is open or not.
@@ -124,6 +127,7 @@ herdr-devops-geek/
 │   ├── hw-sessions/       # Session recovery index & overlay
 │   ├── hw-panel-bar/      # Side panel switcher in the tab row
 │   ├── hw-queue/          # Local floating prompt queue drawer with hc auto-dispatch
+│   ├── hw-terminal/       # Terminal right-click menu & middle-click paste across machines
 │   └── hw-status/         # Bottom status bar & attention cycler
 ├── scripts/
 │   ├── link.sh            # Idempotent symlink & jq key-merge helper
@@ -139,7 +143,7 @@ herdr-devops-geek/
 # Run unit & hygiene tests
 ./scripts/check.sh
 
-# Strict mode (also runs `herdr-app check` on all 10 hw-* mods)
+# Strict mode (also runs `herdr-app check` on all 11 hw-* mods)
 ./scripts/check.sh --strict
 
 # Optional: enable pre-commit hook

@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Zweck: Vertritt wl-paste in Herdr-Terminals. Programme wie Claude Code fügen beim Mittelklick mit
+#        `wl-paste --primary` ein und lesen damit die Markierung des Rechners, auf dem sie laufen.
+#        Hier wird stattdessen das Herdr-Fenster gefragt, an dem der Mensch sitzt (Mod hw-terminal).
+# Aufruf: wie wl-paste; alles außer `--primary` in einem Herdr-Terminal geht direkt ans Original.
+# Kontext: scripts/link.sh verlinkt die Datei nach ~/.local/bin, das im PATH vor /usr/bin steht.
+
+self="$(readlink -f -- "${BASH_SOURCE[0]}")"
+
+original() {
+  local candidate candidates
+  mapfile -t candidates < <(type -aP wl-paste)
+  for candidate in "${candidates[@]}"; do
+    [[ "$(readlink -f -- "$candidate")" == "$self" ]] || exec "$candidate" "$@"
+  done
+  echo "wl-paste: Original nicht gefunden" >&2
+  exit 127
+}
+
+primary=false
+for arg in "$@"; do
+  case "$arg" in
+    -p | --primary) primary=true ;;
+    -w | --watch | -l | --list-types) original "$@" ;;
+  esac
+done
+[[ "$primary" == true && -n "${HC_TERMINAL_ID:-}" ]] && command -v hc >/dev/null || original "$@"
+
+base="${XDG_RUNTIME_DIR:-/tmp}"
+dir="$base/herdr-paste-$(id -u)"
+mkdir -m 700 -- "$dir" 2>/dev/null
+[[ -O "$dir" && ! -L "$dir" ]] || original "$@"
+answer="$dir/$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
+trap 'rm -f -- "$answer"' EXIT
+
+hc label "$HC_TERMINAL_ID" "herdr.paste=$answer" >/dev/null 2>&1 || original "$@"
+found=false
+for _ in {1..60}; do
+  sleep 0.03
+  # Die Schlusszeile "end" zeigt, dass der Text vollständig ist.
+  if [[ -s "$answer" && "$(tail -c 4 -- "$answer" | od -An -tx1 | tr -d ' \n')" == 0a656e64 ]]; then
+    found=true
+    break
+  fi
+done
+hc label "$HC_TERMINAL_ID" "herdr.paste=" >/dev/null 2>&1
+
+if [[ "$found" == true && "$(stat -c %s -- "$answer")" -gt 4 ]]; then
+  head -c -4 -- "$answer"
+  exit 0
+fi
+rm -f -- "$answer"
+original "$@"

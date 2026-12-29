@@ -3,6 +3,7 @@
 #        als Symlinks in das Konfigurationsverzeichnis von herdr-app und mergt
 #        Keybinding-Sections aus keys/*.json verlustfrei per jq in keys.json.
 # Zielverzeichnis: ${HERDR_CONFIG_DIR:-$HOME/.config/herdr-app}
+# Befehle aus bin/ landen in ${HERDR_BIN_DIR:-$HOME/.local/bin}.
 # Optionen: --dry-run (nur Vorschau), --unlink (nur eigene Symlinks/Sections entfernen), -h/--help
 
 set -euo pipefail
@@ -11,6 +12,14 @@ shopt -s nullglob
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 TARGET_DIR="${HERDR_CONFIG_DIR:-$HOME/.config/herdr-app}"
+# Befehle gehören in den PATH; ein abweichendes Konfigurationsverzeichnis (Tests) behält sie bei sich.
+if [[ -n "${HERDR_BIN_DIR:-}" ]]; then
+  BIN_DIR="$HERDR_BIN_DIR"
+elif [[ -n "${HERDR_CONFIG_DIR:-}" ]]; then
+  BIN_DIR="$HERDR_CONFIG_DIR/bin"
+else
+  BIN_DIR="$HOME/.local/bin"
+fi
 
 DRY_RUN=false
 UNLINK=false
@@ -21,6 +30,7 @@ Verwendung: link.sh [OPTIONEN]
 
 Verlinkt Einträge aus layouts/, mods/ und themes/ nach ${HERDR_CONFIG_DIR:-$HOME/.config/herdr-app}
 und mergt Keybinding-Sections aus keys/*.json verlustfrei per jq in keys.json.
+Befehle aus bin/ werden nach ${HERDR_BIN_DIR:-$HOME/.local/bin} verlinkt.
 
 Optionen:
   --dry-run   Zeigt geplante Aktionen an, ohne Änderungen vorzunehmen.
@@ -57,7 +67,7 @@ found_entries=0
 link_category() {
   local category="$1"
   local src_dir="$REPO_ROOT/$category"
-  local dst_dir="$TARGET_DIR/$category"
+  local dst_dir="${2:-$TARGET_DIR/$category}"
 
   [[ -d "$src_dir" ]] || return 0
 
@@ -101,7 +111,7 @@ link_category() {
 
 unlink_category() {
   local category="$1"
-  local dst_dir="$TARGET_DIR/$category"
+  local dst_dir="${2:-$TARGET_DIR/$category}"
 
   [[ -d "$dst_dir" ]] || return 0
 
@@ -277,6 +287,7 @@ if [[ "$UNLINK" == true ]]; then
   unlink_category "layouts"
   unlink_category "mods"
   unlink_category "themes"
+  unlink_category "bin" "$BIN_DIR"
   unlink_keys
   if [[ "$found_entries" -eq 0 ]]; then
     printf 'Info: Keine auf %s zeigenden Symlinks oder Repo-Key-Sections in %s gefunden.\n' "$REPO_ROOT" "$TARGET_DIR"
@@ -285,6 +296,7 @@ else
   link_category "layouts"
   link_category "mods"
   link_category "themes"
+  link_category "bin" "$BIN_DIR"
   merge_keys
   if [[ "$found_entries" -eq 0 ]]; then
     printf 'Info: Noch keine Layouts, Mods, Themes oder Keys in layouts/, mods/, themes/ oder keys/ vorhanden.\n'

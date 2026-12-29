@@ -9,6 +9,7 @@
     16
   ],
   "background": "chrome",
+  "terminal_menu": "hw-terminal",
   "link_handlers": [
     "hw-viewer"
   ],
@@ -579,6 +580,19 @@
           "hidden": true,
           "content": {
             "mod": "hw-sessions",
+            "props": {
+              "headless": true
+            }
+          }
+        },
+        {
+          "id": "terminal-paste",
+          "type": "block",
+          "size": {
+            "px": 0
+          },
+          "content": {
+            "mod": "hw-terminal",
             "props": {
               "headless": true
             }

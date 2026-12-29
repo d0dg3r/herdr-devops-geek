@@ -68,6 +68,7 @@ describe("devops-geek layout contract", () => {
     assert.deepEqual(layout.traffic_lights, [12, 16]);
     assert.equal(layout.background, "chrome");
     assert.deepEqual(layout.link_handlers, ["hw-viewer"]);
+    assert.equal(layout.terminal_menu, "hw-terminal");
     assert.deepEqual(layout.terminal_padding, [6, 18]);
   });
 
@@ -99,6 +100,7 @@ describe("devops-geek layout contract", () => {
       "quota-poller",
       "sessions-tracker",
       "forge-poller",
+      "terminal-paste",
       "queue",
     ];
     for (const id of requiredIds) {
