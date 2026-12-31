@@ -228,12 +228,141 @@ function parseFileUri(raw) {
   return { path: decoded, line: anchor ? Number(anchor[1]) : null };
 }
 
+const PATH_CHAR = /[A-Za-z0-9._~+@%/-]/;
+const TRAIL_PUNCT = /[:.,;]+$/;
+
+function cleanTerminalLine(line) {
+  return String(line ?? "")
+    .replace(/[\u2500-\u257F]/g, " ")
+    .replace(/^\s+|\s+$/g, "");
+}
+
+function stripTrailPunct(value) {
+  return String(value ?? "").replace(TRAIL_PUNCT, "");
+}
+
+function looksLikePathToken(token) {
+  if (!token) return false;
+  return token.includes("/") || token.endsWith("-") || token.startsWith(".") || token.startsWith("~");
+}
+
+function pathChars(line, fromEnd) {
+  const cleaned = fromEnd
+    ? stripTrailPunct(cleanTerminalLine(line))
+    : cleanTerminalLine(line).replace(/^[:.,;]+/, "");
+  if (fromEnd) {
+    let end = cleaned.length;
+    while (end > 0 && PATH_CHAR.test(cleaned[end - 1])) end -= 1;
+    return cleaned.slice(end);
+  }
+  let end = 0;
+  while (end < cleaned.length && PATH_CHAR.test(cleaned[end])) end += 1;
+  return stripTrailPunct(cleaned.slice(0, end));
+}
+
+function trailingPathToken(line) {
+  const token = pathChars(line, true);
+  return looksLikePathToken(token) ? token : "";
+}
+
+/** Fortsetzung einer umbrochenen Pfadzeile, auch wenn nur der Dateiname folgt. */
+function leadingPathContinuation(line, previous) {
+  const token = pathChars(line, false);
+  if (!token || !previous) return "";
+  if (looksLikePathToken(token)) return token;
+  if ((previous.endsWith("-") || previous.endsWith("/")) && (token.includes(".") || token.includes("-"))) {
+    return token;
+  }
+  return "";
+}
+
+function expandPathFragment(line, fragment) {
+  const cleaned = cleanTerminalLine(line);
+  const idx = cleaned.indexOf(fragment);
+  if (idx < 0) return fragment;
+  let start = idx;
+  let end = idx + fragment.length;
+  while (start > 0 && PATH_CHAR.test(cleaned[start - 1])) start -= 1;
+  while (end < cleaned.length && PATH_CHAR.test(cleaned[end])) end += 1;
+  const token = stripTrailPunct(cleaned.slice(start, end));
+  return token || fragment;
+}
+
+function fragmentAtLineStart(line, fragment) {
+  const cleaned = cleanTerminalLine(line);
+  const idx = cleaned.indexOf(fragment);
+  if (idx < 0) return false;
+  return cleaned.slice(0, idx).trim() === "";
+}
+
+function fragmentAtLineEnd(line, fragment) {
+  const cleaned = stripTrailPunct(cleanTerminalLine(line));
+  return cleaned.endsWith(fragment);
+}
+
+/**
+ * Setzt einen per Zeilenumbruch geteilten Dateipfad aus dem Terminaltext wieder zusammen.
+ * Liefert längere Treffer zuerst; der geklickte Rohtext bleibt immer enthalten.
+ */
+export function reconstructWrappedFilePaths(terminalText, raw) {
+  const fragment = stripTrailPunct(String(raw ?? "").trim());
+  if (!fragment || /[\u0000-\u001f]/.test(fragment)) return [];
+  const lines = String(terminalText ?? "").split(/\r?\n/);
+  const found = [];
+  const add = (path) => {
+    const clean = stripTrailPunct(String(path ?? "").trim());
+    if (clean && !found.includes(clean)) found.push(clean);
+  };
+
+  for (let i = 0; i < lines.length; i += 1) {
+    if (!cleanTerminalLine(lines[i]).includes(fragment)) continue;
+    let path = expandPathFragment(lines[i], fragment);
+    let head = path;
+    let tail = path;
+    let start = i;
+    let end = i;
+    for (let n = 0; n < 8; n += 1) {
+      if (start === 0 || !fragmentAtLineStart(lines[start], head)) break;
+      const prev = trailingPathToken(lines[start - 1]);
+      if (!prev) break;
+      path = `${prev}${path}`;
+      head = prev;
+      start -= 1;
+    }
+    for (let n = 0; n < 8; n += 1) {
+      if (end >= lines.length - 1 || !fragmentAtLineEnd(lines[end], tail)) break;
+      const next = leadingPathContinuation(lines[end + 1], tail);
+      if (!next) break;
+      path = `${path}${next}`;
+      tail = next;
+      end += 1;
+    }
+    add(path);
+  }
+
+  add(fragment);
+  return found.sort((a, b) => b.length - a.length || a.localeCompare(b));
+}
+
+export function terminalLinesFromRows(rows) {
+  if (!Array.isArray(rows)) return [];
+  const lines = [];
+  let wrap = false;
+  for (const row of rows) {
+    const text = Array.isArray(row?.cells) ? row.cells.map((cell) => String(cell?.text ?? "")).join("") : "";
+    if (wrap && lines.length > 0) lines[lines.length - 1] += text;
+    else lines.push(text);
+    wrap = Boolean(row?.wrapped);
+  }
+  return lines;
+}
+
 /**
  * Mögliche Zielpfade eines Remote-Dateilinks, in Prüfreihenfolge.
- * Der wörtliche Dateiname kommt zuerst, danach die Variante ohne Zeilenangabe.
- * Pfade mit `~/` löst erst die Remote-Shell auf.
+ * Umbrochene Pfade aus dem Terminaltext kommen zuerst, danach der Rohtext
+ * und die Variante ohne Zeilenangabe. Pfade mit `~/` löst erst die Remote-Shell auf.
  */
-export function remoteFileCandidates(click) {
+export function remoteFileCandidates(click, terminalText = "") {
   if (!isUnresolvedRemoteFile(click)) return [];
   const raw = String(click.link.raw ?? "").trim();
   if (!raw || /[\u0000-\u001f]/.test(raw)) return [];
@@ -251,19 +380,33 @@ export function remoteFileCandidates(click) {
     return found;
   }
 
-  const suffix = LINE_SUFFIX.exec(raw);
-  if (suffix && suffix.index > 0) {
-    add(raw, null);
-    add(raw.slice(0, suffix.index), line ?? (Number(suffix[1] ?? suffix[2]) || null));
-  } else {
-    add(raw, line);
+  const raws = reconstructWrappedFilePaths(terminalText, raw);
+  if (raws.length === 0) raws.push(raw);
+  for (const item of raws) {
+    const suffix = LINE_SUFFIX.exec(item);
+    if (suffix && suffix.index > 0) {
+      add(item, null);
+      add(item.slice(0, suffix.index), line ?? (Number(suffix[1] ?? suffix[2]) || null));
+    } else {
+      add(item, line);
+    }
   }
   return found;
 }
 
-/** Gibt den Index des ersten vorhandenen regulären Kandidaten und dessen absoluten Pfad aus. */
-export function buildRemoteFileProbe(candidates) {
+/**
+ * Prüft Kandidaten auf der Remote-Maschine.
+ * Fehlt ein relativer Pfad im Terminal-Ordner, sucht die Probe in den
+ * Git-Worktrees desselben Repos. Bei mehreren Treffern gewinnt der Worktree,
+ * dessen Ordnername einen Ordnerteil des Pfads trägt, sonst der Worktree,
+ * dessen Ordner, Branch oder Commit im Terminaltext vorkommt. Gleiche Inhalte
+ * dürfen sonst den zuletzt gefundenen Treffer nehmen.
+ */
+export function buildRemoteFileProbe(candidates, cwd = "", hint = "") {
   const script = [
+    'cwd=$1',
+    'hint=$2',
+    "shift 2",
     "i=0",
     'for p in "$@"; do',
     '  case "$p" in',
@@ -271,11 +414,63 @@ export function buildRemoteFileProbe(candidates) {
     '    "~/"*) p="$HOME/${p#??}" ;;',
     "  esac",
     '  if [ -f "$p" ]; then printf "%s\\n%s" "$i" "$p"; exit 0; fi',
+    '  case "$p" in',
+    '    "$cwd"/*)',
+    '      rel=${p#"$cwd"/}',
+    "      n=0",
+    '      found=""',
+    "      mentioned=0",
+    '      pick=""',
+    "      named=0",
+    '      namedpick=""',
+    '      sum=""',
+    "      same=1",
+    '      if [ -n "$cwd" ] && command -v git >/dev/null 2>&1; then',
+    '        wts=$(git -C "$cwd" worktree list --porcelain 2>/dev/null | sed -n "s/^worktree //p")',
+    '        while IFS= read -r wt; do',
+    '          [ -n "$wt" ] || continue',
+    '          hit="$wt/$rel"',
+    '          [ -f "$hit" ] || continue',
+    "          n=$((n + 1))",
+    '          found="$hit"',
+    '          this=$(cksum "$hit" 2>/dev/null | awk "{print \\$1\\" \\"\\$2}")',
+    '          if [ -z "$sum" ]; then sum=$this; elif [ "$this" != "$sum" ]; then same=0; fi',
+    '          base=${wt##*/}',
+    '          branch=$(git -C "$wt" rev-parse --abbrev-ref HEAD 2>/dev/null || true)',
+    '          sha=$(git -C "$wt" rev-parse --short HEAD 2>/dev/null || true)',
+    '          mark=0',
+    '          case "$hint" in *"$wt"*|*"$base"*) mark=1 ;; esac',
+    '          [ -n "$branch" ] && [ "$branch" != HEAD ] && case "$hint" in *"$branch"*) mark=1 ;; esac',
+    '          [ -n "$sha" ] && case "$hint" in *"$sha"*) mark=1 ;; esac',
+    '          if [ "$mark" -eq 1 ]; then mentioned=$((mentioned + 1)); pick="$hit"; fi',
+    "          seg=0",
+    '          oldifs=$IFS',
+    "          IFS=/",
+    '          for part in $rel; do',
+    '            case "$part" in',
+    '              *-*) case "$base" in *"$part"*) seg=1 ;; esac ;;',
+    "            esac",
+    "          done",
+    "          IFS=$oldifs",
+    '          if [ "$seg" -eq 1 ]; then named=$((named + 1)); namedpick="$hit"; fi',
+    '        done <<EOF',
+    "$wts",
+    "EOF",
+    "      fi",
+    '      if [ "$n" -eq 1 ]; then printf "%s\\n%s" "$i" "$found"; exit 0; fi',
+    '      if [ "$named" -eq 1 ]; then printf "%s\\n%s" "$i" "$namedpick"; exit 0; fi',
+    '      if [ "$mentioned" -eq 1 ]; then printf "%s\\n%s" "$i" "$pick"; exit 0; fi',
+    '      if [ "$n" -gt 1 ] && [ "$same" -eq 1 ]; then printf "%s\\n%s" "$i" "$found"; exit 0; fi',
+    "      ;;",
+    "  esac",
     "  i=$((i + 1))",
     "done",
     "exit 1",
   ].join("\n");
-  return { command: "sh", args: ["-c", script, "sh", ...candidates.map((c) => c.path)] };
+  return {
+    command: "sh",
+    args: ["-c", script, "sh", String(cwd ?? ""), String(hint ?? ""), ...candidates.map((c) => c.path)],
+  };
 }
 
 export function resolveRemoteFileClick(click, candidates, stdout) {

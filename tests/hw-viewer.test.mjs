@@ -29,7 +29,9 @@ import {
   parseLinkClickToRequest,
   parseLinkMode,
   promoteViewerTab,
+  reconstructWrappedFilePaths,
   remoteFileCandidates,
+  terminalLinesFromRows,
   resolveLinkAction,
   resolveRemoteFileClick,
   stepPdfPage,
@@ -213,7 +215,7 @@ describe("hw-viewer remote file links", () => {
       fs.writeFileSync(path.join(dir, "notes.md"), "x");
       const probe = (click) => {
         const candidates = remoteFileCandidates(click);
-        const { command, args } = buildRemoteFileProbe(candidates);
+        const { command, args } = buildRemoteFileProbe(candidates, click.source.cwd);
         const res = spawnSync(command, args, { encoding: "utf8", env: { ...process.env, HOME: dir } });
         return res.status === 0 ? resolveRemoteFileClick(click, candidates, res.stdout) : null;
       };
@@ -231,6 +233,113 @@ describe("hw-viewer remote file links", () => {
       assert.equal(probe(remote(dir)), null);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("rejoins a path that the terminal wrapped across lines", () => {
+    const wrapped = [
+      "Die Kästchen stehen in docs/specs/upstream-fix-",
+      "wave/issues/01-owner-live-check.md:",
+    ].join("\n");
+    assert.equal(
+      reconstructWrappedFilePaths(wrapped, "wave/issues/01-owner-live-check.md")[0],
+      "docs/specs/upstream-fix-wave/issues/01-owner-live-check.md",
+    );
+    assert.equal(
+      reconstructWrappedFilePaths(wrapped, "docs/specs/upstream-fix-")[0],
+      "docs/specs/upstream-fix-wave/issues/01-owner-live-check.md",
+    );
+
+    const boxed = [
+      " │   Die Kästchen stehen in docs/specs/upstream-             │",
+      " │   fix-wave/issues/01-owner-live-check.md:                 │",
+    ].join("\n");
+    assert.equal(
+      reconstructWrappedFilePaths(boxed, "fix-wave/issues/01-owner-live-check.md")[0],
+      "docs/specs/upstream-fix-wave/issues/01-owner-live-check.md",
+    );
+
+    const three = ["weiter in docs/", "specs/upstream-fix-", "wave/issues/01-owner-live-check.md."].join("\n");
+    assert.equal(
+      reconstructWrappedFilePaths(three, "specs/upstream-fix-")[0],
+      "docs/specs/upstream-fix-wave/issues/01-owner-live-check.md",
+    );
+
+    const filenameTail = [
+      " │   Die Owner-Prüfung bleibt bei dir: docs/specs/             │",
+      " │   upstream-fix-wave/issues/01-owner-live-                   │",
+      " │   check.md, Status ready-for-human. Das volle               │",
+    ].join("\n");
+    assert.equal(
+      reconstructWrappedFilePaths(filenameTail, "upstream-fix-wave/issues/01-owner-live-")[0],
+      "docs/specs/upstream-fix-wave/issues/01-owner-live-check.md",
+    );
+    assert.equal(
+      reconstructWrappedFilePaths(filenameTail, "docs/specs/")[0],
+      "docs/specs/upstream-fix-wave/issues/01-owner-live-check.md",
+    );
+  });
+
+  it("joins soft-wrapped terminal rows before reading the path", () => {
+    const row = (text, wrapped) => ({
+      wrapped,
+      cells: [...text].map((ch) => ({ text: ch, wide: false })),
+    });
+    const lines = terminalLinesFromRows([
+      row("docs/specs/upstream-fix-", true),
+      row("wave/issues/01-owner-live-check.md:", false),
+    ]);
+    assert.deepEqual(lines, ["docs/specs/upstream-fix-wave/issues/01-owner-live-check.md:"]);
+    assert.equal(
+      reconstructWrappedFilePaths(lines.join("\n"), "wave/issues/01-owner-live-check.md")[0],
+      "docs/specs/upstream-fix-wave/issues/01-owner-live-check.md",
+    );
+  });
+
+  it("opens a wrapped relative path from the matching git worktree", () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "hw-viewer-wt-"));
+    const repo = path.join(root, "repo");
+    const worktree = path.join(root, "repo-upstream-fix-wave");
+    // Der Pre-Commit-Hook setzt GIT_DIR. Ohne eigenes Env träfe git das echte Repo.
+    const gitEnv = { ...process.env };
+    for (const key of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_COMMON_DIR", "GIT_PREFIX"]) {
+      delete gitEnv[key];
+    }
+    const git = (args, cwd = repo) => spawnSync("git", args, { cwd, encoding: "utf8", env: gitEnv });
+    try {
+      fs.mkdirSync(repo);
+      git(["init"]);
+      git(["config", "user.email", "test@example.com"]);
+      git(["config", "user.name", "Test"]);
+      fs.writeFileSync(path.join(repo, "README.md"), "main\n");
+      git(["add", "README.md"]);
+      git(["commit", "-m", "init"]);
+      git(["worktree", "add", worktree, "-b", "feature"]);
+      const rel = "docs/specs/upstream-fix-wave/issues/01-owner-live-check.md";
+      fs.mkdirSync(path.join(worktree, "docs/specs/upstream-fix-wave/issues"), { recursive: true });
+      fs.writeFileSync(path.join(worktree, rel), "check\n");
+
+      const click = remote("wave/issues/01-owner-live-check.md", {}, repo);
+      const text = `Die Kästchen stehen in docs/specs/upstream-fix-\nwave/issues/01-owner-live-check.md:`;
+      const candidates = remoteFileCandidates(click, text);
+      assert.equal(candidates[0].path, path.join(repo, rel));
+      const { command, args } = buildRemoteFileProbe(candidates, repo, text);
+      const res = spawnSync(command, args, { encoding: "utf8", env: gitEnv });
+      assert.equal(res.status, 0);
+      const resolved = resolveRemoteFileClick(click, candidates, res.stdout);
+      assert.equal(resolved.link.path, path.join(worktree, rel));
+
+      const other = path.join(root, "repo-other");
+      git(["worktree", "add", other, "-b", "other"]);
+      fs.mkdirSync(path.join(other, "docs/specs/upstream-fix-wave/issues"), { recursive: true });
+      fs.writeFileSync(path.join(other, rel), "check\n");
+      const again = spawnSync(command, args, { encoding: "utf8", env: gitEnv });
+      assert.equal(again.status, 0);
+      assert.equal(resolveRemoteFileClick(click, candidates, again.stdout).link.path, path.join(worktree, rel));
+      git(["worktree", "remove", "--force", other]);
+    } finally {
+      git(["worktree", "remove", "--force", worktree]);
+      fs.rmSync(root, { recursive: true, force: true });
     }
   });
 });
